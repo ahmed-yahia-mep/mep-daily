@@ -321,8 +321,8 @@
     var opts = $('pOpts');
     opts.innerHTML = '';
     $('pAns').hidden = true;
-    $('pReveal').hidden = !isMcq && false;
-    $('pNext').hidden = isMcq;
+    $('pReveal').hidden = isMcq;
+    $('pNext').hidden = true;
     if (isMcq) {
       it.o.forEach(function (text, i) {
         var b = document.createElement('button');
