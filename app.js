@@ -5,7 +5,7 @@
   var KEY = 'mep-daily-v4';
   var SLOTS = [
     { h: 0,  label: '١٢ بالليل', short: '00:00' },
-    { h: 5,  label: '٥ الصبح',   short: '05:00' },
+    { h: 6,  label: '٦ الصبح',   short: '06:00' },
     { h: 14, label: '٢ الظهر',   short: '14:00' },
     { h: 21, label: '٩ بالليل',  short: '21:00' }
   ];
