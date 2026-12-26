@@ -14,7 +14,7 @@
   },
   "essay": {
     "file": "data/essay.json",
-    "count": 155,
+    "count": 194,
     "stride": 6271
   },
   "rule": "seq = days_since_1970_utc(cairo_date) * 4 + slot_index; mcq_index = (seq*7919) %% mcq_count; essay_index = (seq*6271) %% essay_count",
