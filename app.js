@@ -84,7 +84,7 @@
     var n = Math.floor(((seed * prime) % arr.length + arr.length) % arr.length);
     for (var k = 0; k < arr.length; k++) {
       var q = arr[(n + k) % arr.length];
-      if (q && q.id && q.q && (q.o && q.o.length || typeof q.a !== 'undefined')) return q;
+      if (q && q.id && q.q) return q;
     }
     return null;
   }
