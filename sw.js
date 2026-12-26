@@ -1,7 +1,7 @@
-var CACHE = 'mep-daily-v12';
+var CACHE = 'mep-daily-v13';
 var ASSETS = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
-  './mcq.json', './essay.json', './meta.json',
+  './mcq.json', './essay.json', './tf.json', './meta.json',
   './cairo-arabic.woff2', './cairo-latin.woff2',
   './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-512-v2.png', './apple-touch-icon.png', './favicon-32.png'
 ];
