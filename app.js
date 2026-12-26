@@ -76,12 +76,36 @@
   ];
 
   function seqOf(s) { return day * SLOTS.length + s; }
-  function pick(arr, seed, prime) { return arr[((seed * prime) % arr.length + arr.length) % arr.length]; }
+  // Never trust a count from a data file: the array length is the only truth.
+  // An index that lands on nothing walks forward to the next real item instead of
+  // falling back to a constant, so a short file can never pin one question forever.
+  function pick(arr, seed, prime) {
+    if (!arr || !arr.length) return null;
+    var n = Math.floor(((seed * prime) % arr.length + arr.length) % arr.length);
+    for (var k = 0; k < arr.length; k++) {
+      var q = arr[(n + k) % arr.length];
+      if (q && q.id && q.o && q.o.length) return q;
+    }
+    return null;
+  }
+  function seen() { return (state.recent || []).slice(-60); }
+  function markSeen(id) {
+    if (!id) return;
+    state.recent = seen().concat([id]).slice(-60);
+    save();
+  }
+  function pickFresh(arr, seed, prime) {
+    var q = pick(arr, seed, prime), guard = 0;
+    while (q && arr.length > 1 && seen().indexOf(q.id) !== -1 && guard++ < 8) {
+      seed += 1; q = pick(arr, seed, prime);
+    }
+    return q;
+  }
   function pairFor(s) {
     var seq = seqOf(s);
     return {
       seq: seq,
-      mcq: present(pick(bank.mcq, seq, 7919)),
+      mcq: present(pickFresh(bank.mcq, seq, 7919)),
       tf: pick(bank.tf, seq, 5077),
       essay: pick(bank.essay, seq, 6271)
     };
@@ -193,6 +217,7 @@
     renderFacts();
     $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
 
+    if (p.mcq) markSeen(p.mcq.id);
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
     $('mcqQ').textContent = p.mcq.q;
@@ -432,7 +457,11 @@
       var src = k === 'mcq' ? bank.mcq : (k === 'tf' ? bank.tf : bank.essay);
       pool(src).forEach(function (it) { out.push({ kind: k, item: it }); });
     });
-    return out;
+    // Keep practice from re-serving what was already shown today, unless that
+    // would leave too little to practise (small topic filters).
+    var used = seen();
+    var fresh = out.filter(function (x) { return used.indexOf(x.item.id) === -1; });
+    return fresh.length >= 8 ? fresh : out;
   }
   function renderMenu() {
     var box = $('menuList');
@@ -460,6 +489,7 @@
       var guard = 0;
       while (one.item.id === practice.current.id && guard++ < 12) one = list[Math.floor(Math.random() * list.length)];
     }
+    markSeen(one.item.id);
     practice.current = one.kind === 'mcq' ? present(one.item) : one.item;
     practice.currentKind = one.kind;
     practice.answered = false;
@@ -621,8 +651,24 @@
   function getJSON(u) {
     return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
-  Promise.all([getJSON('mcq.json'), getJSON('mcq2.json').catch(function () { return { items: [] }; }), getJSON('essay.json'), getJSON('tf.json'), getJSON('facts.json')])
-    .then(function (r) { boot({ mcq: r[0].items.concat(r[1].items), essay: r[2].items, tf: r[3].items, facts: r[4].items }); })
+  Promise.all([
+    getJSON('mcq.json'),
+    getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
+    getJSON('essay.json').catch(function () { return { items: [] }; }),
+    getJSON('tf.json').catch(function () { return { items: [] }; }),
+    getJSON('facts.json').catch(function () { return { items: [] }; })
+  ])
+    .then(function (r) {
+      var ex = (r[1] && r[1].r) || {};
+      var qs = (r[0] && r[0].items) || [];
+      qs.forEach(function (q) { if (q && !q.r && ex[q.id]) q.r = ex[q.id]; });
+      boot({
+        mcq: qs,
+        essay: (r[2] && r[2].items) || [],
+        tf: (r[3] && r[3].items) || [],
+        facts: (r[4] && r[4].items) || []
+      });
+    })
     .catch(function () { $('loadErr').hidden = false; });
 
   if ('serviceWorker' in navigator) {
