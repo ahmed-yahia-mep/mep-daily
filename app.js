@@ -101,11 +101,25 @@
     }
     return q;
   }
+  // Daily MCQ: each of the four slots takes a different discipline, and the
+  // discipline rotation shifts with the day so every topic keeps coming round.
+  // Within the discipline the question is chosen by a hash of the sequence, so
+  // consecutive slots and consecutive days never walk in step.
+  var TOPIC_ORDER = ['HVAC', 'Plumbing', 'Firefighting', 'Revit', 'Drafting', 'Mechanical Power'];
+  function dailyMcq(seq, s) {
+    if (!bank.mcq.length) return null;
+    var t = TOPIC_ORDER[(day + s) % TOPIC_ORDER.length];
+    var list = bank.mcq.filter(function (q) { return q.topic === t; });
+    if (!list.length) list = bank.mcq;
+    var n = mix32('m' + seq) % list.length, q = list[n], guard = 0;
+    while (q && seen().indexOf(q.id) !== -1 && guard++ < 6) { n = (n + 1) % list.length; q = list[n]; }
+    return q;
+  }
   function pairFor(s) {
     var seq = seqOf(s);
     return {
       seq: seq,
-      mcq: present(pickFresh(bank.mcq, seq, 7919)),
+      mcq: present(dailyMcq(seq, s)),
       tf: pick(bank.tf, seq, 5077),
       essay: pick(bank.essay, seq, 6271)
     };
