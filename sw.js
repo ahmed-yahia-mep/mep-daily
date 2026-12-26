@@ -1,4 +1,4 @@
-var CACHE = 'mep-daily-v5';
+var CACHE = 'mep-daily-v7';
 var ASSETS = [
   './', './index.html', './styles.css', './app.js', './manifest.webmanifest',
   './mcq.json', './essay.json', './meta.json',
