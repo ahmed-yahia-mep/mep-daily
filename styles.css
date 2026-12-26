@@ -143,9 +143,9 @@ body{
   background:transparent;border:1px solid var(--line-2);border-radius:7px;color:var(--ink-2);padding:5px 9px;cursor:pointer
 }
 .factsClose:hover{color:var(--ink);border-color:rgba(140,175,255,.5)}
-.factRow{display:grid;grid-template-columns:86px 1fr;column-gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.factRow{display:grid;grid-template-columns:86px 1fr;column-gap:12px;align-items:start;padding:10px 0;border-top:1px solid var(--line)}
 .factRow:first-of-type{border-top:0}
-.factRow .badge{margin-top:1px}
+.factRow .badge{margin-top:1px;align-self:start;justify-self:start;height:auto;white-space:nowrap}
 .factText{margin:0;font-size:13.5px;line-height:1.85;color:var(--ink)}
 .factSrc{margin:4px 0 0;grid-column:2;font-family:var(--mono);font-size:10px;letter-spacing:.03em;color:var(--ink-3)}
 
