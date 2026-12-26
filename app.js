@@ -667,6 +667,15 @@
     .catch(function () { $('loadErr').hidden = false; });
 
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+    var hadController = !!navigator.serviceWorker.controller;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        try { reg.update(); } catch (err) {}
+        setInterval(function () { try { reg.update(); } catch (err) {} }, 30 * 60 * 1000);
+      }).catch(function () {});
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController && !window.__mepSwReload) { window.__mepSwReload = true; location.reload(); }
+    });
   }
 })();
