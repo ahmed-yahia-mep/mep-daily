@@ -74,7 +74,7 @@
     var s = streak();
     var chip = $('streakChip');
     chip.hidden = s < 1;
-    if (s >= 1) chip.textContent = '🔥 ' + arNum(s) + (s === 1 ? ' يوم' : ' أيام');
+    if (s >= 1) chip.textContent = arNum(s) + (s === 1 ? ' يوم متواصل' : (s === 2 ? ' يومان متواصلان' : ' أيام متواصلة'));
     $('dateBar').textContent = arabicDate();
     var t = totals();
     $('foot').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) : '';
@@ -103,6 +103,7 @@
     el.textContent = text;
     el.className = 'badge ' + cls;
     if (cls.indexOf('diff') === 0) el.setAttribute('data-d', text);
+    else el.setAttribute('data-t', text);
   }
 
   function renderDaily() {
@@ -262,7 +263,7 @@
   }
 
   /* ---------- practice ---------- */
-  var TOPICS = [['all', 'الكل'], ['تكييف', 'تكييف'], ['بلمبينج', 'بلمبينج'], ['إطفاء', 'إطفاء'], ['ريفيـت', 'ريفيـت'], ['رسم وتنفيذ', 'رسم']];
+  var TOPICS = [['all', 'ALL'], ['HVAC', 'HVAC'], ['Plumbing', 'Plumbing'], ['Firefighting', 'Firefighting'], ['Revit', 'Revit'], ['Drafting', 'Drafting'], ['Mechanical Power', 'Mechanical Power']];
 
   function renderFilters() {
     var box = $('pFilters');
@@ -271,6 +272,7 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'chipf' + (practice.topic === t[0] ? ' on' : '');
+      b.setAttribute('data-t', t[0]);
       b.textContent = t[1];
       b.addEventListener('click', function () { practice.topic = t[0]; practice.current = null; nextPractice(); });
       box.appendChild(b);
