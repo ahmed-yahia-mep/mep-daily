@@ -107,3 +107,16 @@ button.next:active{background:#4a7ce0}
 .chipf[data-t="Drafting"].on{color:var(--draft);border-color:rgba(185,139,70,.6)}
 .chipf[data-t="Mechanical Power"].on{color:var(--power);border-color:rgba(201,162,39,.6)}
 @media (max-width:360px){.q{font-size:16px}.opt{font-size:13.5px}}
+
+.pct{font-family:var(--mono);font-size:13px;letter-spacing:.02em;color:var(--accent);margin-bottom:5px}
+button.reveal[disabled],button.reveal.off{opacity:.4;border-color:var(--line-2);color:var(--ink-3);cursor:default}
+
+.hrow{display:flex;align-items:baseline;gap:12px}
+.idxbtn{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--ink-2);background:transparent;border:1px solid var(--line-2);border-radius:2px;padding:5px 9px;cursor:pointer}
+.menuTitle{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;color:var(--ink-3);margin:4px 0 10px}
+.menuList{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.menuItem{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;text-align:start;font-family:inherit;background:var(--panel);border:0;border-bottom:1px solid var(--line);padding:13px 14px;cursor:pointer;color:var(--ink)}
+.menuItem:last-child{border-bottom:0}
+.menuItem b{font-size:14.5px;font-weight:600}
+.menuItem span{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);letter-spacing:.05em}
+.menuItem:active{background:#151a22}
