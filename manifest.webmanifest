@@ -1,9 +1,9 @@
 {
-  "name": "تذكرة MEP — سؤال كل يوم",
-  "short_name": "تذكرة",
+  "name": "MEP Daily",
+  "short_name": "MEP Daily",
   "lang": "ar",
   "dir": "rtl",
-  "description": "سؤال MEP كل يوم: MCQ وسؤال مقالي، من متوسط لصعب.",
+  "description": "MEP Daily — سؤال اختيار وسؤال مقالي كل يوم في التكييف والبلمبينج والإطفاء والريفيت والرسم وميكا باور.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -11,8 +11,23 @@
   "background_color": "#0a1020",
   "theme_color": "#0a1020",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
