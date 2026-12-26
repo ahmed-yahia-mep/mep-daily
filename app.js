@@ -86,6 +86,38 @@
       essay: pick(bank.essay, seq, 6271)
     };
   }
+  var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077, Plumbing: 6271 };
+  var FACT_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
+  function factsForDay(dayNo) {
+    var out = [], all = (bank && bank.facts) || [];
+    FACT_ORDER.forEach(function (t, i) {
+      var list = all.filter(function (f) { return f.topic === t; });
+      if (!list.length) return;
+      out.push(list[(dayNo * FACT_STRIDE[t] + i * 13) % list.length]);
+    });
+    return out;
+  }
+  function renderFacts() {
+    var card = $('factsCard');
+    if (!card) return;
+    var todayKey = ymd(cairoParts()), dismissed = false;
+    try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
+    var list = factsForDay(day);
+    if (dismissed || !list.length) { card.hidden = true; return; }
+    card.hidden = false;
+    var box = $('factsList');
+    box.innerHTML = '';
+    list.forEach(function (f) {
+      var row = document.createElement('div'); row.className = 'factRow';
+      var b = document.createElement('span'); b.className = 'badge topic';
+      b.textContent = f.topic; b.setAttribute('data-t', f.topic);
+      var p = document.createElement('p'); p.className = 'factText'; p.textContent = f.t;
+      var s = document.createElement('p'); s.className = 'factSrc';
+      s.textContent = f.src ? 'Source: ' + f.src : '';
+      row.appendChild(b); row.appendChild(p); row.appendChild(s);
+      box.appendChild(row);
+    });
+  }
   function recOf(key) { return state.slots[key] || {}; }
   function putRec(key, rec) { state.slots[key] = rec; save(); }
 
@@ -158,6 +190,7 @@
     $('mcqCard').hidden = false;
     $('essayCard').hidden = false;
     $('doneCard').hidden = true;
+    renderFacts();
     $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
 
     badge($('mcqTopic'), p.mcq.topic, 'topic');
@@ -435,6 +468,7 @@
 
   function renderPractice() {
     $('menu').hidden = true;
+    if ($('factsCard')) $('factsCard').hidden = true;
     $('practice').hidden = false;
     $('practiceBtn').hidden = true;
     $('slots').hidden = true;
@@ -527,6 +561,10 @@
 
   function boot(data) {
     bank = data;
+    $('factsClose').addEventListener('click', function () {
+      try { localStorage.setItem('mep-facts-day', ymd(cairoParts())); } catch (e) {}
+      $('factsCard').hidden = true;
+    });
     $('mcqNext').addEventListener('click', function () { $('essayCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     $('esWrite').addEventListener('input', function () {
       var key = String(seqOf(view));
@@ -557,6 +595,7 @@
     $('menuBtn').addEventListener('click', function () {
       if (!$('menu').hidden) { renderDaily(); window.scrollTo(0, 0); return; }
       $('menu').hidden = false;
+      if ($('factsCard')) $('factsCard').hidden = true;
       $('mcqCard').hidden = true; $('tfCard').hidden = true; $('essayCard').hidden = true; $('doneCard').hidden = true;
       $('practice').hidden = true; $('practiceBtn').hidden = true; $('slots').hidden = true; $('slotNote').hidden = true;
       renderMenu();
@@ -582,8 +621,8 @@
   function getJSON(u) {
     return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
-  Promise.all([getJSON('mcq.json'), getJSON('essay.json'), getJSON('tf.json')])
-    .then(function (r) { boot({ mcq: r[0].items, essay: r[1].items, tf: r[2].items }); })
+  Promise.all([getJSON('mcq.json'), getJSON('essay.json'), getJSON('tf.json'), getJSON('facts.json')])
+    .then(function (r) { boot({ mcq: r[0].items, essay: r[1].items, tf: r[2].items, facts: r[3].items }); })
     .catch(function () { $('loadErr').hidden = false; });
 
   if ('serviceWorker' in navigator) {
