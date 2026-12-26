@@ -10,6 +10,27 @@
     { h: 21, label: '٩ بالليل',  short: '21:00' }
   ];
   var KEYS = ['أ', 'ب', 'ج', 'د'];
+
+  // Deterministic option order per question: same order every session,
+  // same order in the app and in any export, but not the stored order.
+  function hashId(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function present(q) {
+    if (!q || !q.o || !q.o.length) return q;
+    var n = q.o.length, idx = [], k, seed = hashId(String(q.id || q.q || '')) || 1;
+    for (k = 0; k < n; k++) idx.push(k);
+    for (k = n - 1; k > 0; k--) {
+      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
+      var j = seed % (k + 1), t = idx[k]; idx[k] = idx[j]; idx[j] = t;
+    }
+    var out = [];
+    for (k = 0; k < n; k++) out.push(q.o[idx[k]]);
+    var ai = idx.indexOf(q.a);
+    return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src };
+  }
   var $ = function (id) { return document.getElementById(id); };
 
   function cairoParts(d) {
@@ -139,7 +160,7 @@
     var seq = seqOf(s);
     return {
       seq: seq,
-      mcq: pick(bank.mcq, seq, 7919),
+      mcq: present(pick(bank.mcq, seq, 7919)),
       tf: pick(bank.tf, seq, 5077),
       essay: pick(bank.essay, seq, 6271)
     };
@@ -495,7 +516,7 @@
       var guard = 0;
       while (one.item.id === practice.current.id && guard++ < 12) one = list[Math.floor(Math.random() * list.length)];
     }
-    practice.current = one.item;
+    practice.current = one.kind === 'mcq' ? present(one.item) : one.item;
     practice.currentKind = one.kind;
     practice.answered = false;
     renderPractice();
