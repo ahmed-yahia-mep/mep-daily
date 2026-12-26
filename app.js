@@ -29,6 +29,91 @@
     try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
     catch (e) { return ymd(cairoParts()); }
   }
+
+  var AR_DIAC = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+  var STOP = {};
+  ('من في على عن الى إلى مع هذا هذه ذلك التي الذي كل بعد قبل بين عند حتى أو و ثم كما ما لا ان أن إن كان كانت يكون تكون هو هي هم لكن بل قد لقد غير مثل حسب خلال ضمن أي اي كمان برضه ده دي دا').split(' ').forEach(function (w) { STOP[w] = 1; });
+  ('the and for with that this from into than then are was were will can not but its their there which when what how all any one two also use used using per each').split(' ').forEach(function (w) { STOP[w] = 1; });
+  var SYN = {
+    'pump': 'pump', 'مضخه': 'pump', 'مضخة': 'pump', 'مضخات': 'pump',
+    'chiller': 'chiller', 'شيلر': 'chiller',
+    'duct': 'duct', 'دكت': 'duct', 'دكتات': 'duct',
+    'fan': 'fan', 'مروحه': 'fan', 'مروحة': 'fan', 'مراوح': 'fan',
+    'coil': 'coil', 'كويل': 'coil',
+    'air': 'air', 'هوا': 'air', 'الهوا': 'air', 'هواء': 'air',
+    'water': 'water', 'ميه': 'water', 'مياه': 'water', 'ماء': 'water',
+    'pressure': 'pressure', 'ضغط': 'pressure',
+    'flow': 'flow', 'تصريف': 'flow', 'تدفق': 'flow',
+    'heat': 'heat', 'حراره': 'heat', 'حرارة': 'heat',
+    'temp': 'temp', 'temperature': 'temp', 'درجه': 'temp', 'درجة': 'temp',
+    'valve': 'valve', 'صمام': 'valve', 'محبس': 'valve',
+    'pipe': 'pipe', 'ماسوره': 'pipe', 'ماسورة': 'pipe', 'مواسير': 'pipe',
+    'sprinkler': 'sprinkler', 'رشاش': 'sprinkler', 'رشاشات': 'sprinkler',
+    'fire': 'fire', 'حريق': 'fire', 'حريق.': 'fire',
+    'load': 'load', 'حمل': 'load', 'احمال': 'load', 'أحمال': 'load',
+    'system': 'system', 'نظام': 'system', 'سيستم': 'system',
+    'efficiency': 'eff', 'كفاءه': 'eff', 'كفاءة': 'eff',
+    'cost': 'cost', 'تكلفه': 'cost', 'تكلفة': 'cost'
+  };
+
+  function norm(s) {
+    if (!s) return '';
+    return String(s).toLowerCase()
+      .replace(AR_DIAC, '')
+      .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+      .replace(/\u0649/g, '\u064A')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648')
+      .replace(/\u0626/g, '\u064A')
+      .replace(/[\u060C\u061B\u061F\u066B\u066C.,;:!?()\[\]{}\"'\u00AB\u00BB\/\\|\-_+=*&%$#@~`^<>]/g, ' ');
+  }
+  var PREFIX = ['\u0648\u0627\u0644', '\u0628\u0627\u0644', '\u0643\u0627\u0644', '\u0641\u0627\u0644', '\u0644\u0644', '\u0627\u0644'];
+  function stripPrefix(w) {
+    var changed = true;
+    while (changed) {
+      changed = false;
+      for (var i = 0; i < PREFIX.length; i++) {
+        if (w.indexOf(PREFIX[i]) === 0 && w.length - PREFIX[i].length >= 3) { w = w.slice(PREFIX[i].length); changed = true; break; }
+      }
+    }
+    if (w.length >= 4 && '\u0648\u0641\u0628\u0643\u0644'.indexOf(w.charAt(0)) >= 0) w = w.slice(1);
+    return w;
+  }
+  function tokens(s) {
+    var out = [];
+    norm(s).split(/\s+/).forEach(function (w) {
+      if (!w) return;
+      w = stripPrefix(w);
+      if (SYN[w]) w = SYN[w];
+      if (STOP[w]) return;
+      if (/^[0-9]/.test(w)) { out.push(w); return; }
+      if (w.length < 3) return;
+      out.push(w);
+    });
+    return out;
+  }
+  function coverage(answer, essay) {
+    var at = {};
+    tokens(answer).forEach(function (t) { at[t] = 1; });
+    var total = 0, hit = 0, marks = [];
+    essay.ans.forEach(function (line, i) {
+      var bt = tokens(line);
+      var uniq = {};
+      bt.forEach(function (t) { uniq[t] = 1; });
+      var keys = Object.keys(uniq);
+      if (keys.length < 2) { marks.push(null); return; }
+      total++;
+      var m = 0;
+      keys.forEach(function (k) { if (at[k]) m++; });
+      var ratio = m / keys.length;
+      var ok = m >= 2 && (ratio >= 0.4 || m >= 3);
+      if (ok) hit++;
+      marks.push(ok);
+    });
+    if (!total) return null;
+    return { pct: Math.round(100 * hit / total), marks: marks };
+  }
+
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { slots: {} }; } catch (e) { return { slots: {} }; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -116,7 +201,7 @@
     $('mcqCard').hidden = false;
     $('essayCard').hidden = false;
     $('doneCard').hidden = true;
-    $('slotNote').textContent = 'تذكرة الساعة ' + SLOTS[view].label + (view === slotNow ? ' — دلوقتي' : ' — فاتت');
+    $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
 
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
@@ -149,6 +234,9 @@
     $('esAns').hidden = true;
     var esDone = rec.essay === p.essay.id;
     $('esReveal').hidden = esDone;
+    var typed = (rec.written || '').trim().length >= 10;
+    $('esReveal').disabled = !typed;
+    $('esReveal').classList.toggle('off', !typed);
     $('esDone').hidden = !esDone;
     if (esDone) { renderEssayAnswer($('esAns'), p.essay, String(p.seq), false); $('esDone').hidden = false; }
     renderTop();
@@ -188,9 +276,19 @@
     if (navigator.vibrate) navigator.vibrate(rec.mcqOk ? 12 : [10, 55, 10]);
   }
 
-  function renderEssayAnswer(box, e, key, record) {
+  function renderEssayAnswer(box, e, key, record, cov) {
     box.hidden = false;
     box.innerHTML = '';
+    if (cov) {
+      var pctEl = document.createElement('div');
+      pctEl.className = 'pct';
+      pctEl.textContent = 'قرب إجابتك من الإجابة النموذجية: ' + arNum(cov.pct) + '%';
+      box.appendChild(pctEl);
+      var note0 = document.createElement('p');
+      note0.className = 'hint';
+      note0.textContent = 'النسبة دي بتقيس تغطية النقاط الأساسية في الإجابة النموذجية، مش حكم على الصياغة. لو قصدك صح بكلامك، اعتبرها صح.';
+      box.appendChild(note0);
+    }
     var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية — علّم على اللي كتبته';
     box.appendChild(h);
     var rec = recOf(key);
@@ -199,7 +297,7 @@
       lab.className = 'check';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
-      cb.checked = !!(rec.ticks && rec.ticks[i]);
+      cb.checked = (rec.ticks && typeof rec.ticks[i] !== 'undefined') ? !!rec.ticks[i] : !!(cov && cov.marks && cov.marks[i]);
       cb.addEventListener('change', function () {
         var r = recOf(key);
         r.ticks = r.ticks || {};
@@ -324,6 +422,8 @@
     opts.innerHTML = '';
     $('pAns').hidden = true;
     $('pReveal').hidden = isMcq;
+    $('pReveal').disabled = true;
+    $('pReveal').classList.add('off');
     $('pNext').hidden = true;
     if (isMcq) {
       it.o.forEach(function (text, i) {
@@ -358,12 +458,22 @@
       r.written = $('esWrite').value;
       putRec(key, r);
       $('esSaved').textContent = r.written ? 'محفوظ على جهازك' : '';
+      var ok = ($('esWrite').value || '').trim().length >= 10;
+      $('esReveal').disabled = !ok;
+      $('esReveal').classList.toggle('off', !ok);
     });
     $('esCopy').addEventListener('click', function () { copyText($('esWrite').value, $('esSaved')); });
     $('pCopy').addEventListener('click', function () { copyText($('pWrite').value, $('pSaved')); });
-    $('pWrite').addEventListener('input', function () { $('pSaved').textContent = 'مش محفوظ في التمرين'; });
+    $('pWrite').addEventListener('input', function () {
+      $('pSaved').textContent = 'مش محفوظ في التمرين';
+      var ok = ($('pWrite').value || '').trim().length >= 10;
+      $('pReveal').disabled = !ok;
+      $('pReveal').classList.toggle('off', !ok);
+    });
     $('esReveal').addEventListener('click', function () {
-      renderEssayAnswer($('esAns'), pairFor(view).essay, String(seqOf(view)), true);
+      var e = pairFor(view).essay;
+      var cov = coverage($('esWrite').value || '', e);
+      renderEssayAnswer($('esAns'), e, String(seqOf(view)), true, cov);
       $('esReveal').hidden = true;
       $('esDone').hidden = false;
     });
@@ -374,8 +484,19 @@
     $('pReveal').addEventListener('click', function () {
       var e = practice.current;
       var box = $('pAns');
+      var cov = coverage($('pWrite').value || '', e);
       box.hidden = false;
       box.innerHTML = '';
+      if (cov) {
+        var pctEl = document.createElement('div');
+        pctEl.className = 'pct';
+        pctEl.textContent = 'قرب إجابتك من الإجابة النموذجية: ' + arNum(cov.pct) + '%';
+        box.appendChild(pctEl);
+        var note0 = document.createElement('p');
+        note0.className = 'hint';
+        note0.textContent = 'النسبة بتقيس تغطية النقاط الأساسية، مش حكم على الصياغة.';
+        box.appendChild(note0);
+      }
       var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية';
       var ul = document.createElement('ul');
       e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
