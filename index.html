@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MEP Daily">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=18">
 <style>*[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -27,6 +27,13 @@
   <div class="slots" id="slots"></div>
 
   <main id="main">
+    <section class="card facts" id="factsCard" hidden>
+      <div class="factsHead">
+        <span class="factsTitle">FACTS OF THE DAY</span>
+        <button class="factsClose" id="factsClose" type="button">تمام</button>
+      </div>
+      <div id="factsList"></div>
+    </section>
     <section class="card" id="mcqCard" hidden>
       <div class="meta">
         <span class="badge topic" id="mcqTopic"></span>
@@ -111,6 +118,6 @@
 
   <footer class="foot" id="foot"></footer>
 </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
