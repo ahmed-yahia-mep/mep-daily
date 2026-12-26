@@ -621,8 +621,8 @@
   function getJSON(u) {
     return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
-  Promise.all([getJSON('mcq.json'), getJSON('essay.json'), getJSON('tf.json'), getJSON('facts.json')])
-    .then(function (r) { boot({ mcq: r[0].items, essay: r[1].items, tf: r[2].items, facts: r[3].items }); })
+  Promise.all([getJSON('mcq.json'), getJSON('mcq2.json').catch(function () { return { items: [] }; }), getJSON('essay.json'), getJSON('tf.json'), getJSON('facts.json')])
+    .then(function (r) { boot({ mcq: r[0].items.concat(r[1].items), essay: r[2].items, tf: r[3].items, facts: r[4].items }); })
     .catch(function () { $('loadErr').hidden = false; });
 
   if ('serviceWorker' in navigator) {
