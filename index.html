@@ -19,7 +19,7 @@
 <div class="wrap">
   <header class="top">
     <div class="brand">MEP <b>DAILY</b></div>
-    <div class="chip" id="streakChip" hidden></div>
+    <div class="hrow"><button class="idxbtn" id="menuBtn" type="button">الفهرس</button><div class="chip" id="streakChip" hidden></div></div>
   </header>
 
   <div class="datebar" id="dateBar"></div>
@@ -31,7 +31,7 @@
       <div class="meta">
         <span class="badge topic" id="mcqTopic"></span>
         <span class="badge diff" id="mcqDiff"></span>
-        <span class="step" id="mcqStep">سؤال ١ من ٢</span>
+        <span class="step" id="mcqStep">سؤال ١ من ٣</span>
       </div>
       <h1 class="q" id="mcqQ"></h1>
       <p class="srcline" id="mcqSrc"></p>
@@ -40,11 +40,24 @@
       <button class="next" id="mcqNext" hidden>السؤال المقالي ←</button>
     </section>
 
+
+    <section class="card" id="tfCard" hidden>
+      <div class="meta">
+        <span class="badge topic" id="tfTopic"></span>
+        <span class="badge diff" id="tfDiff"></span>
+        <span class="step">سؤال ٢ من ٣</span>
+      </div>
+      <h1 class="q" id="tfQ"></h1>
+      <p class="srcline" id="tfSrc"></p>
+      <div class="opts" id="tfOpts"></div>
+      <div class="answer" id="tfAns" hidden></div>
+      <button class="next" id="tfNext" hidden>السؤال المقالي ←</button>
+    </section>
     <section class="card" id="essayCard" hidden>
       <div class="meta">
         <span class="badge topic" id="esTopic"></span>
         <span class="badge diff" id="esDiff"></span>
-        <span class="step">سؤال ٢ من ٢</span>
+        <span class="step">سؤال ٣ من ٣</span>
       </div>
       <h1 class="q" id="esQ"></h1>
       <p class="srcline" id="esSrc"></p>
@@ -64,6 +77,11 @@
 
     <p class="loaderr" id="loadErr" hidden>الأسئلة مش راضية تحمل. افتح الصفحة تاني وأنا هجيبها من الكاش.</p>
 
+
+    <section id="menu" hidden>
+      <p class="menuTitle">INDEX</p>
+      <div class="menuList" id="menuList"></div>
+    </section>
     <section id="practice" hidden>
       <div class="pbar">
         <button class="back" id="pBack" type="button">رجوع ←</button>
