@@ -18,13 +18,18 @@
     for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
     return h >>> 0;
   }
+  function mix32(s) {
+    var h = hashId(s);
+    h ^= h >>> 15; h = Math.imul(h, 2246822507);
+    h ^= h >>> 13; h = Math.imul(h, 3266489909);
+    h ^= h >>> 16; return h >>> 0;
+  }
   function present(q) {
     if (!q || !q.o || !q.o.length) return q;
-    var n = q.o.length, idx = [], k, seed = hashId(String(q.id || q.q || '')) || 1;
+    var n = q.o.length, idx = [], k;
     for (k = 0; k < n; k++) idx.push(k);
     for (k = n - 1; k > 0; k--) {
-      seed = (Math.imul(seed, 1103515245) + 12345) >>> 0;
-      var j = seed % (k + 1), t = idx[k]; idx[k] = idx[j]; idx[j] = t;
+      var j = mix32(String(q.id || q.q) + '#' + k) % (k + 1), t = idx[k]; idx[k] = idx[j]; idx[j] = t;
     }
     var out = [];
     for (k = 0; k < n; k++) out.push(q.o[idx[k]]);
