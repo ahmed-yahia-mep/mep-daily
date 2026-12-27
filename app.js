@@ -322,7 +322,7 @@
     box.innerHTML = '';
     var v = document.createElement('div');
     if (rec.mcqOk === true) { v.className = 'verdict ok'; v.textContent = 'صح ✓'; }
-    else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'الإجابة الصح: ' + KEYS[q.a]; }
+    else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
     if (v.textContent) box.appendChild(v);
     var h = document.createElement('h3'); h.textContent = 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a];
     var p1 = document.createElement('p'); p1.textContent = q.r;
