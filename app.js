@@ -666,7 +666,7 @@
     return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
   Promise.all([
-    getJSON('mcq.json'),
+    getJSON('bank-v44.json'),
     getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
     getJSON('essay.json').catch(function () { return { items: [] }; }),
     getJSON('tf.json').catch(function () { return { items: [] }; }),
