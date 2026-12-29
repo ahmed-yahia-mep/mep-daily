@@ -232,6 +232,7 @@ body{
   padding:7px 11px;cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease),background .18s var(--ease)
 }
 .chipf.on{color:#dcebff;border-color:rgba(91,150,255,.7);background:rgba(91,150,255,.18)}
+.setrow{display:flex;justify-content:flex-start;margin:14px 0 0}
 .practice-entry{
   display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;
   margin:16px 0 0;padding:14px 16px;border-radius:14px;cursor:pointer;
