@@ -268,3 +268,5 @@ body{
 .sheetBody{padding:14px 14px 18px;max-height:72vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .sheetFact{margin:0 0 14px;font-size:13px;line-height:1.7;color:var(--ink-3);border-right:2px solid var(--line);padding-right:10px}
 .sheetX{margin:0;font-size:15px;line-height:1.95;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
+
+.srcLabel{white-space:nowrap;unicode-bidi:isolate;direction:rtl;letter-spacing:0}
