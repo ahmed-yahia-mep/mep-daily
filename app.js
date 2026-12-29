@@ -69,7 +69,11 @@
       var seg = parts[i];
       if (!seg) continue;
       if (AR_RUN.test(seg)) out += esc(seg);
-      else if (/[0-9A-Za-z]/.test(seg)) out += '<span class="bi" dir="ltr">' + esc(seg) + '</span>';
+      else if (/[0-9A-Za-z]/.test(seg)) {
+        // keep the spaces outside the island, or the words either side collide
+        var m = seg.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        out += m[1] + '<span class="bi" dir="ltr">' + esc(m[2]) + '</span>' + m[3];
+      }
       else out += esc(seg);
     }
     el.innerHTML = out;
