@@ -188,7 +188,8 @@
     // the facts panel belongs to the open, not to the day: dismissing hides it now only
     var list = factsForCursor(state.facts);
     if (!list.length) { card.hidden = true; return; }
-    card.hidden = (typeof stepNow === 'number' && stepNow > 0);
+    // the facts panel leads every open, whatever step the card is on
+    card.hidden = false;
     var box = $('factsList');
     box.innerHTML = '';
     list.forEach(function (f) {
@@ -274,7 +275,7 @@
       c.classList.add('enter');
     }
     var fc = $('factsCard');
-    if (fc) fc.hidden = (n > 0);
+    if (fc) fc.hidden = false;
   }
   function goStep(n) {
     showStep(n);
