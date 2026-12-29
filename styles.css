@@ -270,3 +270,10 @@ body{
 .sheetX{margin:0;font-size:15px;line-height:1.95;color:var(--ink);white-space:pre-line;overflow-wrap:anywhere}
 
 .srcLabel{white-space:nowrap;unicode-bidi:isolate;direction:rtl;letter-spacing:0}
+
+/* the one way out of the facts screen: a solid yellow box under the last fact */
+.factsGo{display:block;width:100%;margin:16px 0 2px;height:48px;border:0;border-radius:var(--r);
+  background:#f2c14e;color:#081428;font-family:var(--sans);font-size:16px;font-weight:600;
+  letter-spacing:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease),background .12s var(--ease)}
+.factsGo:hover{background:#f7cd63}
+.factsGo:active{transform:translateY(1px)}
