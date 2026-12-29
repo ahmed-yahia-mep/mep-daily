@@ -141,8 +141,9 @@
     var todayKey = ymd(cairoParts()), dismissed = false;
     try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
     var list = factsForDay(day);
+    if (dismissed) card.setAttribute('data-off', '1'); else card.removeAttribute('data-off');
     if (dismissed || !list.length) { card.hidden = true; return; }
-    card.hidden = false;
+    card.hidden = (typeof stepNow === 'number' && stepNow > 0);
     var box = $('factsList');
     box.innerHTML = '';
     list.forEach(function (f) {
@@ -217,6 +218,36 @@
     else el.setAttribute('data-t', text);
   }
 
+  /* ---- stepped daily flow: MCQ -> true/false -> essay, one card at a time ---- */
+  var stepNow = 0;
+  function stepsDone(p, rec) {
+    return [rec.mcq === p.mcq.id, rec.tf === p.tf.id, rec.essay === p.essay.id];
+  }
+  function paintFlow(done) {
+    var bar = $('flowBar');
+    if (!bar) return;
+    for (var i = 0; i < bar.children.length; i++) bar.children[i].className = done[i] ? 'on' : '';
+  }
+  function showStep(n) {
+    stepNow = n;
+    var cards = [$('mcqCard'), $('tfCard'), $('essayCard'), $('doneCard')];
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (!c) continue;
+      if (i !== n) { c.hidden = true; continue; }
+      c.hidden = false;
+      c.classList.remove('enter');
+      void c.offsetWidth;
+      c.classList.add('enter');
+    }
+    var fc = $('factsCard');
+    if (fc) fc.hidden = (n > 0) || fc.getAttribute('data-off') === '1';
+  }
+  function goStep(n) {
+    showStep(n);
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
   function renderDaily() {
     $('menu').hidden = true;
     $('practice').hidden = true;
@@ -225,8 +256,6 @@
     $('slotNote').hidden = false;
     var p = pairFor(view);
     var rec = recOf(String(p.seq));
-    $('mcqCard').hidden = false;
-    $('essayCard').hidden = false;
     $('doneCard').hidden = true;
     renderFacts();
     $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
@@ -252,7 +281,6 @@
     $('mcqNext').hidden = !answered;
     if (answered) { paint($('mcqOpts'), p.mcq, rec.pick); showReason($('mcqAns'), p.mcq, rec); }
 
-    $('tfCard').hidden = false;
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
     $('tfQ').textContent = p.tf.q;
@@ -306,6 +334,14 @@
     $('esDone').hidden = !esDone;
     if (esDone) { renderEssayAnswer($('esAns'), p.essay, String(p.seq), false); $('esDone').hidden = false; }
     renderTop();
+    var doneFlags = stepsDone(p, rec);
+    paintFlow(doneFlags);
+    var target = 0;
+    if (doneFlags[0] && !doneFlags[1]) target = 1;
+    else if (doneFlags[0] && doneFlags[1] && !doneFlags[2]) target = 2;
+    else if (doneFlags[0] && doneFlags[1] && doneFlags[2]) target = 3;
+    if (rec.done) target = 3;
+    showStep(target);
   }
 
   function paint(box, q, chosen) {
@@ -426,10 +462,7 @@
     var key = String(seqOf(view));
     var rec = recOf(key);
     rec.done = true; putRec(key, rec);
-    $('mcqCard').hidden = true;
-    $('tfCard').hidden = true;
-    $('essayCard').hidden = true;
-    $('doneCard').hidden = false;
+    showStep(3);
     var t = totals();
     $('doneMsg').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) + '.' : '';
     renderTop();
@@ -603,13 +636,73 @@
     if (navigator.vibrate) navigator.vibrate(i === q.a ? 12 : [10, 55, 10]);
   }
 
+
+  /* ---- slot reminders -------------------------------------------------------
+     The browser can only notify while this app is installed and the phone lets it;
+     a closed app with the screen locked needs a push server or the Android shell.
+     Sound is the phone's own: the notification goes out on the default channel
+     (no silent flag, no custom sound). */
+  var NOTIFY_TIMER = null;
+  function notifySupported() {
+    return ('Notification' in window) && ('serviceWorker' in navigator);
+  }
+  function notifyState() {
+    if (!notifySupported()) return 'unsupported';
+    return Notification.permission;
+  }
+  function paintNotifyBtn() {
+    var b = $('notifyBtn');
+    if (!b) return;
+    var st = notifyState();
+    if (st === 'unsupported') { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = st === 'granted' ? 'التنبيه شغال ✓' : (st === 'denied' ? 'التنبيه مقفول' : 'فعّل التنبيه');
+    b.setAttribute('data-st', st);
+  }
+  function nextSlotAt(now) {
+    var parts = cairoParts(now), h = parseInt(parts.hour, 10), m = parseInt(parts.minute, 10);
+    var mins = h * 60 + m, best = null;
+    for (var i = 0; i < SLOTS.length; i++) {
+      var at = SLOTS[i].h * 60;
+      if (at > mins + 1) { best = { slot: i, mins: at - mins }; break; }
+    }
+    if (!best) best = { slot: 0, mins: 24 * 60 - mins };
+    return best;
+  }
+  function fireReminder(slot) {
+    if (notifyState() !== 'granted') return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      reg.showNotification('MEP Daily — ' + SLOTS[slot].label, {
+        body: 'سؤال اختيار، سؤال صح/غلط، وسؤال مقالي مستنيينك',
+        tag: 'mep-slot-' + slot,
+        icon: 'icon-192-v2.png',
+        badge: 'favicon-32.png',
+        silent: false,
+        vibrate: [80, 40, 80],
+        data: { slot: String(slot) }
+      });
+    }).catch(function () {});
+  }
+  function scheduleReminder() {
+    if (notifyState() !== 'granted') return;
+    if (NOTIFY_TIMER) clearTimeout(NOTIFY_TIMER);
+    var nx = nextSlotAt(new Date());
+    var ms = nx.mins * 60000;
+    if (ms > 6 * 3600000) { NOTIFY_TIMER = setTimeout(scheduleReminder, 6 * 3600000); return; }
+    NOTIFY_TIMER = setTimeout(function () { fireReminder(nx.slot); scheduleReminder(); }, ms);
+  }
+  function askNotify() {
+    if (!notifySupported()) return;
+    if (Notification.permission === 'granted') { scheduleReminder(); paintNotifyBtn(); return; }
+    Notification.requestPermission().then(function () { paintNotifyBtn(); scheduleReminder(); }).catch(function () {});
+  }
   function boot(data) {
     bank = data;
     $('factsClose').addEventListener('click', function () {
       try { localStorage.setItem('mep-facts-day', ymd(cairoParts())); } catch (e) {}
-      $('factsCard').hidden = true;
+      $('factsCard').hidden = true; $('factsCard').setAttribute('data-off', '1');
     });
-    $('mcqNext').addEventListener('click', function () { $('essayCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('mcqNext').addEventListener('click', function () { goStep(1); });
     $('esWrite').addEventListener('input', function () {
       var key = String(seqOf(view));
       var r = recOf(key);
@@ -644,7 +737,7 @@
       $('practice').hidden = true; $('practiceBtn').hidden = true; $('slots').hidden = true; $('slotNote').hidden = true;
       renderMenu();
     });
-    $('tfNext').addEventListener('click', function () { $('essayCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    $('tfNext').addEventListener('click', function () { goStep(2); });
     $('pBack').addEventListener('click', function () { window.scrollTo(0, 0); renderDaily(); });
     $('pNext').addEventListener('click', nextPractice);
     $('pReveal').addEventListener('click', function () {
@@ -659,6 +752,11 @@
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
     });
+    var nb = $('notifyBtn');
+    if (nb) nb.addEventListener('click', askNotify);
+    paintNotifyBtn();
+    scheduleReminder();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { paintNotifyBtn(); scheduleReminder(); } });
     renderDaily();
   }
 
@@ -666,7 +764,7 @@
     return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
   Promise.all([
-    getJSON('bank-v44.json'),
+    getJSON('bank.json'),
     getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
     getJSON('essay.json').catch(function () { return { items: [] }; }),
     getJSON('tf.json').catch(function () { return { items: [] }; }),
