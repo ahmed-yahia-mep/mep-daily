@@ -73,12 +73,26 @@
       else if (/[0-9A-Za-z]/.test(seg)) {
         // keep the spaces outside the island, or the words either side collide
         var m = seg.match(/^(\s*)([\s\S]*?)(\s*)$/);
-        // an island holds letters, digits and inner punctuation only: peel anything
-        // else off both ends (colon, period, comma, dash, bracket, space) into the Arabic flow
-        var core = m[2], i0 = 0, i1 = core.length;
-        while (i0 < i1 && !/[0-9A-Za-z]/.test(core.charAt(i0))) i0++;
-        while (i1 > i0 && !/[0-9A-Za-z]/.test(core.charAt(i1 - 1))) i1--;
-        var lead = core.slice(0, i0), body = core.slice(i0, i1), trail = core.slice(i1);
+        // A formula or anything carrying brackets goes in whole, brackets and all:
+        // pulling them into an RTL line mirrors them. Plain words still get their
+        // surrounding punctuation peeled off so the colon stays against المصدر.
+        var core = m[2], lead = '', body = core, trail = '';
+        var t0 = core.trim();
+        // a hyphen inside a word (R-410A, wet-bulb) is not a formula; a free-standing
+        // minus is, and so is anything with brackets or an operator
+        var mathish = /[=+×÷*\/<>≤≥~%()\[\]−]/.test(t0) || /(^|\s)-(\s|$)/.test(t0);
+        if (mathish) {
+          var body0 = t0.replace(/^[\s.,;:،؛!?]+/, '').replace(/[\s.,;:،؛!?]+$/, '');
+          var at = core.indexOf(body0);
+          lead = core.slice(0, at);
+          body = body0;
+          trail = core.slice(at + body0.length);
+        } else {
+          var i0 = 0, i1 = core.length;
+          while (i0 < i1 && !/[0-9A-Za-z]/.test(core.charAt(i0))) i0++;
+          while (i1 > i0 && !/[0-9A-Za-z]/.test(core.charAt(i1 - 1))) i1--;
+          lead = core.slice(0, i0); body = core.slice(i0, i1); trail = core.slice(i1);
+        }
         out += m[1] + esc(lead) + (body ? '<span class="bi" dir="ltr">' + esc(body) + '</span>' : '') + esc(trail) + m[3];
       }
       else out += esc(seg);
@@ -650,18 +664,34 @@
            (bank.tf || []).filter(function (q) { return q.topic === t; }).length +
            (bank.essay || []).filter(function (q) { return q.topic === t; }).length;
   }
+  var TOPIC_COLOR = {
+    'HVAC': '#7fb2ff', 'Firefighting': '#ff6b6b', 'Plumbing': '#2fd4c4',
+    'Mechanical Power': '#f2c14e', 'Revit': '#b18cff', 'Drafting': '#ff9d4d', 'all': '#c7d2e0'
+  };
   function showTopics() {
     var box = $('topicList');
     if (!box) return;
     box.innerHTML = '';
+    var total = (bank.mcq || []).length + (bank.tf || []).length + (bank.essay || []).length;
+    var all = document.createElement('button');
+    all.type = 'button'; all.className = 'topicChip';
+    all.setAttribute('style', 'background:' + TOPIC_COLOR.all + ';color:#081428');
+    all.textContent = 'الكل';
+    var an = document.createElement('span'); an.className = 'cnt'; an.textContent = arNum(total);
+    all.appendChild(an);
+    all.addEventListener('click', function () {
+      practice.kind = 'all'; practice.topic = 'all'; practice.current = null; nextPractice();
+    });
+    box.appendChild(all);
     PICKER.forEach(function (p) {
       var n = topicCount(p[0]);
       if (!n) return;                      // an empty topic is hidden, never shown blank
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'menuItem';
-      var t = document.createElement('b'); t.textContent = p[1];
-      var s2 = document.createElement('span'); s2.textContent = arNum(n) + ' سؤال';
-      b.appendChild(t); b.appendChild(s2);
+      b.type = 'button'; b.className = 'topicChip';
+      b.setAttribute('style', 'background:' + (TOPIC_COLOR[p[0]] || '#c7d2e0') + ';color:#081428');
+      b.textContent = p[1];
+      var s2 = document.createElement('span'); s2.className = 'cnt'; s2.textContent = arNum(n);
+      b.appendChild(s2);
       b.addEventListener('click', function () {
         practice.kind = 'all'; practice.topic = p[0]; practice.current = null;
         nextPractice();
