@@ -14,18 +14,15 @@
 <meta name="apple-mobile-web-app-title" content="MEP Daily">
 <link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="plex-ar-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=46">
+<link rel="stylesheet" href="styles.css?v=47">
 <style>*[hidden]{display:none!important}</style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="brand">MEP <b>DAILY</b></div>
-    <div class="hrow"><button class="idxbtn" id="menuBtn" type="button">الفهرس</button><div class="chip" id="streakChip" hidden></div></div>
+    <div class="hrow"><span class="hdate" id="hdate"></span><button class="idxbtn" id="menuBtn" type="button">الفهرس</button><div class="chip" id="streakChip" hidden></div></div>
   </header>
-
-  <div class="datebar" id="dateBar"></div>
-  <p class="slotnote" id="slotNote"></p>
   <div class="flowbar" id="flowBar" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <main id="main">
@@ -121,6 +118,6 @@
 
   <footer class="foot" id="foot"></footer>
 </div>
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
