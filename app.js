@@ -184,6 +184,26 @@
     return out;
   }
   var sheetOpen = false;
+  var factsScreen = true;   // every open lands on the facts screen; تمام reveals the card
+  function applyFactsScreen() {
+    var fc = $('factsCard');
+    var cards = [$('mcqCard'), $('tfCard'), $('essayCard'), $('doneCard')];
+    if (factsScreen) {
+      for (var i = 0; i < cards.length; i++) if (cards[i]) cards[i].hidden = true;
+      if ($('practiceBtn')) $('practiceBtn').hidden = true;
+      if ($('menu')) $('menu').hidden = true;
+      if ($('practice')) $('practice').hidden = true;
+      if (fc) fc.hidden = !((bank && bank.facts) || []).length;
+      try { window.scrollTo(0, 0); } catch (e) {}
+    } else {
+      if (fc) fc.hidden = true;
+      if ($('practiceBtn')) $('practiceBtn').hidden = false;
+    }
+  }
+  function dismissFacts() {
+    factsScreen = false;
+    applyFactsScreen();
+  }
   function openFactSheet(f) {
     var sh = $('factSheet');
     if (!sh) return;
@@ -213,8 +233,7 @@
     // the facts panel belongs to the open, not to the day: dismissing hides it now only
     var list = factsForCursor(state.facts);
     if (!list.length) { card.hidden = true; if (!((bank && bank.facts) || []).length) refetchFacts(1); return; }
-    // the facts panel leads every open, whatever step the card is on
-    card.hidden = false;
+    card.hidden = !factsScreen;
     var box = $('factsList');
     box.innerHTML = '';
     list.forEach(function (f) {
@@ -307,7 +326,7 @@
       c.classList.add('enter');
     }
     var fc = $('factsCard');
-    if (fc) fc.hidden = false;
+    if (fc) fc.hidden = true;
   }
   function goStep(n) {
     showStep(n);
@@ -317,7 +336,7 @@
   function renderDaily() {
     $('menu').hidden = true;
     $('practice').hidden = true;
-    $('practiceBtn').hidden = false;
+    $('practiceBtn').hidden = factsScreen;
     if ($('slots')) $('slots').hidden = false;
     if ($('slotNote')) $('slotNote').hidden = false;
     view = winNow = state.set;
@@ -544,9 +563,7 @@
     var rec = recOf(key);
     rec.done = true; putRec(key, rec);
     showStep(3);
-    var t = totals();
-    var nx = (winNow + 1) % WINS_PER_DAY;
-    $('doneMsg').textContent = 'الدورة الجديدة الساعة ' + winLabel(nx * WIN_HOURS) + '.';
+    if ($('doneMsg')) $('doneMsg').textContent = '';
     renderTop();
   }
 
@@ -780,7 +797,7 @@
   }
   function boot(data) {
     bank = data;
-    $('factsClose').addEventListener('click', function () { $('factsCard').hidden = true; });
+    // factsClose is bound to dismissFacts below
     $('mcqNext').addEventListener('click', function () { goStep(1); });
     $('esWrite').addEventListener('input', function () {
       var key = String(seqOf(view));
@@ -805,6 +822,16 @@
       $('esDone').hidden = false;
     });
     $('esDone').addEventListener('click', finishDaily);
+    $('factsClose').addEventListener('click', dismissFacts);
+    if ($('againBtn')) $('againBtn').addEventListener('click', function () {
+      state.set = state.set + 1; save();
+      factsScreen = false;
+      renderDaily();
+      goStep(0);
+    });
+    if ($('closeBtn')) $('closeBtn').addEventListener('click', function () {
+      try { window.close(); } catch (e) {}
+    });
     $('practiceBtn').addEventListener('click', function () { practice.kind = 'all'; practice.topic = 'all'; nextPractice(); });
     $('menuBtn').addEventListener('click', function () {
       if (!$('menu').hidden) { renderDaily(); window.scrollTo(0, 0); return; }
@@ -830,9 +857,10 @@
       $('pNext').hidden = false;
     });
     window.addEventListener('pageshow', function (e) {
-      if (e.persisted) { renderDaily(); window.scrollTo(0, 0); }
+      if (e.persisted) { factsScreen = true; renderDaily(); window.scrollTo(0, 0); }
     });
     window.__mepRich = rich;
+    factsScreen = true;
     $('sheetBack').addEventListener('click', function () { closeFactSheet(false); });
     window.addEventListener('popstate', function () { if (sheetOpen) closeFactSheet(true); });
     advanceOnOpen();
@@ -844,6 +872,7 @@
     scheduleReminder();
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) return;
+      factsScreen = true;
       advanceOnOpen();
       state.facts = state.facts + 1; save();
       renderDaily();
