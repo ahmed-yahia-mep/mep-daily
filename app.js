@@ -844,7 +844,9 @@
       goStep(0);
     });
     if ($('closeBtn')) $('closeBtn').addEventListener('click', function () {
-      try { window.close(); } catch (e) {}
+      // the Android wrapper exposes MepApp.finish(); a plain tab falls back to window.close()
+      if (window.MepApp && typeof window.MepApp.finish === 'function') { window.MepApp.finish(); return; }
+      if (window.close) { window.close(); return; }
     });
     $('practiceBtn').addEventListener('click', function () { practice.kind = 'all'; practice.topic = 'all'; nextPractice(); });
     $('menuBtn').addEventListener('click', function () {
