@@ -205,7 +205,7 @@
     var chip = $('streakChip');
     chip.hidden = s < 1;
     if (s >= 1) chip.textContent = arNum(s) + (s === 1 ? ' يوم متواصل' : (s === 2 ? ' يومان متواصلان' : ' أيام متواصلة'));
-    $('dateBar').textContent = arabicDate();
+    if ($('hdate')) $('hdate').textContent = arabicDate();
     var t = totals();
     $('foot').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) : '';
     renderSlots();
@@ -255,13 +255,13 @@
     $('practice').hidden = true;
     $('practiceBtn').hidden = false;
     if ($('slots')) $('slots').hidden = false;
-    $('slotNote').hidden = false;
+    if ($('slotNote')) $('slotNote').hidden = false;
     view = winNow;
     var p = pairFor(view);
     var rec = recOf(String(p.seq));
     $('doneCard').hidden = true;
     renderFacts();
-    $('slotNote').textContent = winRange(view) + ' — دورة كل ساعتين';
+    if ($('slotNote')) $('slotNote').textContent = winRange(view);
 
     if (p.mcq) markSeen(p.mcq.id);
     badge($('mcqTopic'), p.mcq.topic, 'topic');
@@ -553,12 +553,12 @@
     $('practice').hidden = false;
     $('practiceBtn').hidden = true;
     if ($('slots')) $('slots').hidden = true;
-    $('slotNote').hidden = true;
+    if ($('slotNote')) $('slotNote').hidden = true;
     $('mcqCard').hidden = true;
     $('tfCard').hidden = true;
     $('essayCard').hidden = true;
     $('doneCard').hidden = true;
-    $('dateBar').textContent = 'تمرين حر';
+    if ($('hdate')) $('hdate').textContent = 'تمرين حر';
     renderFilters();
 
     var it = practice.current;
@@ -739,7 +739,7 @@
       $('menu').hidden = false;
       if ($('factsCard')) $('factsCard').hidden = true;
       $('mcqCard').hidden = true; $('tfCard').hidden = true; $('essayCard').hidden = true; $('doneCard').hidden = true;
-      $('practice').hidden = true; $('practiceBtn').hidden = true; if ($('slots')) $('slots').hidden = true; $('slotNote').hidden = true;
+      $('practice').hidden = true; $('practiceBtn').hidden = true; if ($('slots')) $('slots').hidden = true; if ($('slotNote')) $('slotNote').hidden = true;
       renderMenu();
     });
     $('tfNext').addEventListener('click', function () { goStep(2); });
