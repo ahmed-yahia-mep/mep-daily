@@ -420,6 +420,7 @@
     $('esDone').hidden = !esDone;
     if (esDone) { renderEssayAnswer($('esAns'), p.essay, String(p.seq), false); $('esDone').hidden = false; }
     renderTop();
+    applyFactsScreen();
     var doneFlags = stepsDone(p, rec);
     paintFlow(doneFlags);
     var target = 0;
