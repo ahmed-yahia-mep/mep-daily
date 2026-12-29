@@ -1,0 +1,733 @@
+(function () {
+  'use strict';
+  var DAY = 86400000;
+  var TZ = 'Africa/Cairo';
+  var KEY = 'mep-daily-v4';
+  var SLOTS = [
+    { h: 0,  label: '١٢ بالليل', short: '00:00' },
+    { h: 6,  label: '٦ الصبح',   short: '06:00' },
+    { h: 14, label: '٢ الظهر',   short: '14:00' },
+    { h: 21, label: '٩ بالليل',  short: '21:00' }
+  ];
+  var KEYS = ['أ', 'ب', 'ج', 'د'];
+
+  // Deterministic option order per question: same order every session,
+  // same order in the app and in any export, but not the stored order.
+  function hashId(s) {
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function mix32(s) {
+    var h = hashId(s);
+    h ^= h >>> 15; h = Math.imul(h, 2246822507);
+    h ^= h >>> 13; h = Math.imul(h, 3266489909);
+    h ^= h >>> 16; return h >>> 0;
+  }
+  function present(q) {
+    if (!q || !q.o || !q.o.length) return q;
+    var n = q.o.length, idx = [], k;
+    for (k = 0; k < n; k++) idx.push(k);
+    for (k = n - 1; k > 0; k--) {
+      var j = mix32(String(q.id || q.q) + '#' + k) % (k + 1), t = idx[k]; idx[k] = idx[j]; idx[j] = t;
+    }
+    var out = [];
+    for (k = 0; k < n; k++) out.push(q.o[idx[k]]);
+    var ai = idx.indexOf(q.a);
+    return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src };
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  function cairoParts(d) {
+    var f = new Intl.DateTimeFormat('en-GB', {
+      timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    var o = {};
+    f.formatToParts(d || new Date()).forEach(function (p) { o[p.type] = p.value; });
+    return o;
+  }
+  function ymd(o) { return o.year + '-' + o.month + '-' + o.day; }
+  function dayNumber(s) { return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY); }
+  function currentSlot(hour) { var s = 0; for (var i = 0; i < SLOTS.length; i++) if (hour >= SLOTS[i].h) s = i; return s; }
+  function arNum(n) { try { return new Intl.NumberFormat('ar-EG').format(n); } catch (e) { return String(n); } }
+  function arabicDate(d) {
+    try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
+    catch (e) { return ymd(cairoParts()); }
+  }
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { slots: {} }; } catch (e) { return { slots: {} }; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var state = load();
+  var now = cairoParts();
+  var today = ymd(now);
+  var slotNow = currentSlot(parseInt(now.hour, 10) % 24);
+  var day = dayNumber(today);
+  var bank = null;
+  var view = slotNow;
+  var practice = { topic: 'all', kind: 'all', current: null, currentKind: 'mcq', answered: false };
+  var MENU = [
+    ['today', 'النهاردة', '3 CARDS'],
+    ['mcq', 'أسئلة اختيار', 'MCQ'],
+    ['tf', 'صح / غلط', 'TRUE / FALSE'],
+    ['essay', 'أسئلة مقالية', 'ESSAY'],
+    ['all', 'تمرين حر', 'MIXED']
+  ];
+
+  function seqOf(s) { return day * SLOTS.length + s; }
+  // Never trust a count from a data file: the array length is the only truth.
+  // An index that lands on nothing walks forward to the next real item instead of
+  // falling back to a constant, so a short file can never pin one question forever.
+  function pick(arr, seed, prime) {
+    if (!arr || !arr.length) return null;
+    var n = Math.floor(((seed * prime) % arr.length + arr.length) % arr.length);
+    for (var k = 0; k < arr.length; k++) {
+      var q = arr[(n + k) % arr.length];
+      if (q && q.id && q.q) return q;
+    }
+    return null;
+  }
+  function seen() { return (state.recent || []).slice(-60); }
+  function markSeen(id) {
+    if (!id) return;
+    state.recent = seen().concat([id]).slice(-60);
+    save();
+  }
+  function pickFresh(arr, seed, prime) {
+    var q = pick(arr, seed, prime), guard = 0;
+    while (q && arr.length > 1 && seen().indexOf(q.id) !== -1 && guard++ < 8) {
+      seed += 1; q = pick(arr, seed, prime);
+    }
+    return q;
+  }
+  // Daily MCQ: each of the four slots takes a different discipline, and the
+  // discipline rotation shifts with the day so every topic keeps coming round.
+  // Within the discipline the question is chosen by a hash of the sequence, so
+  // consecutive slots and consecutive days never walk in step.
+  var TOPIC_ORDER = ['HVAC', 'Plumbing', 'Firefighting', 'Revit', 'Drafting', 'Mechanical Power'];
+  function dailyMcq(seq, s) {
+    if (!bank.mcq.length) return null;
+    var t = TOPIC_ORDER[(day + s) % TOPIC_ORDER.length];
+    var list = bank.mcq.filter(function (q) { return q.topic === t; });
+    if (!list.length) list = bank.mcq;
+    var n = mix32('m' + seq) % list.length, q = list[n], guard = 0;
+    while (q && seen().indexOf(q.id) !== -1 && guard++ < 6) { n = (n + 1) % list.length; q = list[n]; }
+    return q;
+  }
+  function pairFor(s) {
+    var seq = seqOf(s);
+    return {
+      seq: seq,
+      mcq: present(dailyMcq(seq, s)),
+      tf: pick(bank.tf, seq, 5077),
+      essay: pick(bank.essay, seq, 6271)
+    };
+  }
+  var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077, Plumbing: 6271 };
+  var FACT_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
+  function factsForDay(dayNo) {
+    var out = [], all = (bank && bank.facts) || [];
+    FACT_ORDER.forEach(function (t, i) {
+      var list = all.filter(function (f) { return f.topic === t; });
+      if (!list.length) return;
+      out.push(list[(dayNo * FACT_STRIDE[t] + i * 13) % list.length]);
+    });
+    return out;
+  }
+  function renderFacts() {
+    var card = $('factsCard');
+    if (!card) return;
+    var todayKey = ymd(cairoParts()), dismissed = false;
+    try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
+    var list = factsForDay(day);
+    if (dismissed) card.setAttribute('data-off', '1'); else card.removeAttribute('data-off');
+    if (dismissed || !list.length) { card.hidden = true; return; }
+    card.hidden = (typeof stepNow === 'number' && stepNow > 0);
+    var box = $('factsList');
+    box.innerHTML = '';
+    list.forEach(function (f) {
+      var row = document.createElement('div'); row.className = 'factRow';
+      var b = document.createElement('span'); b.className = 'badge topic';
+      b.textContent = f.topic; b.setAttribute('data-t', f.topic);
+      var p = document.createElement('p'); p.className = 'factText'; p.textContent = f.t;
+      var s = document.createElement('p'); s.className = 'factSrc';
+      s.textContent = f.src ? 'Source: ' + f.src : '';
+      row.appendChild(b); row.appendChild(p); row.appendChild(s);
+      box.appendChild(row);
+    });
+  }
+  function recOf(key) { return state.slots[key] || {}; }
+  function putRec(key, rec) { state.slots[key] = rec; save(); }
+
+  function streak() {
+    var n = 0, d = day;
+    var has = function (dn) {
+      for (var s = 0; s < SLOTS.length; s++) if (state.slots[String(dn * SLOTS.length + s)]) return true;
+      return false;
+    };
+    if (!has(d)) d -= 1;
+    while (has(d)) { n++; d--; }
+    return n;
+  }
+  function totals() {
+    var right = 0, done = 0;
+    for (var k in state.slots) {
+      var r = state.slots[k];
+      if (r.mcqOk === true) right++;
+      if (r.tfOk === true) right++;
+      if (r.mcqOk === true || r.mcqOk === false) done++;
+      if (r.tfOk === true || r.tfOk === false) done++;
+    }
+    return { right: right, done: done };
+  }
+
+  function renderTop() {
+    var s = streak();
+    var chip = $('streakChip');
+    chip.hidden = s < 1;
+    if (s >= 1) chip.textContent = arNum(s) + (s === 1 ? ' يوم متواصل' : (s === 2 ? ' يومان متواصلان' : ' أيام متواصلة'));
+    $('dateBar').textContent = arabicDate();
+    var t = totals();
+    $('foot').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) : '';
+    renderSlots();
+  }
+
+  function renderSlots() {
+    var box = $('slots');
+    box.innerHTML = '';
+    SLOTS.forEach(function (sl, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'slot';
+      var rec = recOf(String(seqOf(i)));
+      if (i === view) b.className += ' on';
+      else if (rec.done) b.className += ' done';
+      var b1 = document.createElement('b'); b1.textContent = sl.short;
+      var b2 = document.createElement('small'); b2.textContent = sl.label;
+      b.appendChild(b1); b.appendChild(b2);
+      b.addEventListener('click', function () { view = i; renderDaily(); });
+      box.appendChild(b);
+    });
+  }
+
+  function badge(el, text, cls) {
+    el.textContent = text;
+    el.className = 'badge ' + cls;
+    if (cls.indexOf('diff') === 0) el.setAttribute('data-d', text);
+    else el.setAttribute('data-t', text);
+  }
+
+  /* ---- stepped daily flow: MCQ -> true/false -> essay, one card at a time ---- */
+  var stepNow = 0;
+  function stepsDone(p, rec) {
+    return [rec.mcq === p.mcq.id, rec.tf === p.tf.id, rec.essay === p.essay.id];
+  }
+  function paintFlow(done) {
+    var bar = $('flowBar');
+    if (!bar) return;
+    for (var i = 0; i < bar.children.length; i++) bar.children[i].className = done[i] ? 'on' : '';
+  }
+  function showStep(n) {
+    stepNow = n;
+    var cards = [$('mcqCard'), $('tfCard'), $('essayCard'), $('doneCard')];
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      if (!c) continue;
+      if (i !== n) { c.hidden = true; continue; }
+      c.hidden = false;
+      c.classList.remove('enter');
+      void c.offsetWidth;
+      c.classList.add('enter');
+    }
+    var fc = $('factsCard');
+    if (fc) fc.hidden = (n > 0) || fc.getAttribute('data-off') === '1';
+  }
+  function goStep(n) {
+    showStep(n);
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
+  function renderDaily() {
+    $('menu').hidden = true;
+    $('practice').hidden = true;
+    $('practiceBtn').hidden = false;
+    $('slots').hidden = false;
+    $('slotNote').hidden = false;
+    var p = pairFor(view);
+    var rec = recOf(String(p.seq));
+    $('doneCard').hidden = true;
+    renderFacts();
+    $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
+
+    if (p.mcq) markSeen(p.mcq.id);
+    badge($('mcqTopic'), p.mcq.topic, 'topic');
+    badge($('mcqDiff'), p.mcq.d, 'diff');
+    $('mcqQ').textContent = p.mcq.q;
+    $('mcqSrc').textContent = 'المصدر: ' + (p.mcq.src || '');
+    var opts = $('mcqOpts');
+    opts.innerHTML = '';
+    p.mcq.o.forEach(function (text, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt';
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
+      var s = document.createElement('span'); s.textContent = text;
+      b.appendChild(k); b.appendChild(s);
+      b.addEventListener('click', function () { answerDaily(p, i); });
+      opts.appendChild(b);
+    });
+    var answered = rec.mcq === p.mcq.id;
+    $('mcqAns').hidden = true;
+    $('mcqNext').hidden = !answered;
+    if (answered) { paint($('mcqOpts'), p.mcq, rec.pick); showReason($('mcqAns'), p.mcq, rec); }
+
+    badge($('tfTopic'), p.tf.topic, 'topic');
+    badge($('tfDiff'), p.tf.d, 'diff');
+    $('tfQ').textContent = p.tf.q;
+    $('tfSrc').textContent = 'المصدر: ' + (p.tf.src || '');
+    var topts = $('tfOpts');
+    topts.innerHTML = '';
+    ['صح', 'غلط'].forEach(function (txt, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt';
+      var k = document.createElement('span'); k.className = 'k'; k.textContent = i === 0 ? 'أ' : 'ب';
+      var sp = document.createElement('span'); sp.textContent = txt;
+      b.appendChild(k); b.appendChild(sp);
+      b.addEventListener('click', function () { answerTF(p, i); });
+      topts.appendChild(b);
+    });
+    var tfAnswered = rec.tf === p.tf.id;
+    $('tfAns').hidden = true;
+    $('tfNext').hidden = !tfAnswered;
+    if (tfAnswered) {
+      var tfKids = $('tfOpts').children;
+      var correctIdx = p.tf.a ? 0 : 1;
+      for (var ti = 0; ti < tfKids.length; ti++) {
+        tfKids[ti].disabled = true;
+        if (ti === correctIdx) tfKids[ti].classList.add('correct');
+        else if (ti === rec.tfPick) tfKids[ti].classList.add('wrong');
+      }
+      $('tfAns').hidden = false;
+      $('tfAns').innerHTML = '';
+      var vv = document.createElement('div');
+      vv.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
+      vv.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
+      var hh = document.createElement('h3'); hh.textContent = 'ليه؟';
+      var pq = document.createElement('p'); pq.textContent = p.tf.r;
+      $('tfAns').appendChild(vv); $('tfAns').appendChild(hh); $('tfAns').appendChild(pq);
+    }
+
+    badge($('esTopic'), p.essay.topic, 'topic');
+    badge($('esDiff'), p.essay.d, 'diff');
+    $('esQ').textContent = p.essay.q;
+    $('esSrc').textContent = 'المصدر: ' + (p.essay.src || '');
+    var w = $('esWrite');
+    w.value = rec.written || '';
+    w.disabled = false;
+    $('esSaved').textContent = rec.written ? 'محفوظ على جهازك' : '';
+    $('esAns').hidden = true;
+    var esDone = rec.essay === p.essay.id;
+    $('esReveal').hidden = esDone;
+    var typed = (rec.written || '').trim().length >= 10;
+    $('esReveal').disabled = !typed;
+    $('esReveal').classList.toggle('off', !typed);
+    $('esDone').hidden = !esDone;
+    if (esDone) { renderEssayAnswer($('esAns'), p.essay, String(p.seq), false); $('esDone').hidden = false; }
+    renderTop();
+    var doneFlags = stepsDone(p, rec);
+    paintFlow(doneFlags);
+    var target = 0;
+    if (doneFlags[0] && !doneFlags[1]) target = 1;
+    else if (doneFlags[0] && doneFlags[1] && !doneFlags[2]) target = 2;
+    else if (doneFlags[0] && doneFlags[1] && doneFlags[2]) target = 3;
+    if (rec.done) target = 3;
+    showStep(target);
+  }
+
+  function paint(box, q, chosen) {
+    var kids = box.children;
+    for (var i = 0; i < kids.length; i++) {
+      kids[i].disabled = true;
+      if (i === q.a) kids[i].classList.add('correct');
+      else if (i === chosen) kids[i].classList.add('wrong');
+    }
+  }
+
+  function showReason(box, q, rec) {
+    box.hidden = false;
+    box.innerHTML = '';
+    var v = document.createElement('div');
+    if (rec.mcqOk === true) { v.className = 'verdict ok'; v.textContent = 'صح ✓'; }
+    else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
+    if (v.textContent) box.appendChild(v);
+    var h = document.createElement('h3'); h.textContent = 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a];
+    var p1 = document.createElement('p'); p1.textContent = q.r;
+    box.appendChild(h); box.appendChild(p1);
+  }
+
+  function answerDaily(p, i) {
+    var key = String(p.seq);
+    var rec = recOf(key);
+    if (rec.mcq === p.mcq.id) return;
+    rec.mcq = p.mcq.id; rec.pick = i; rec.mcqOk = (i === p.mcq.a);
+    putRec(key, rec);
+    paint($('mcqOpts'), p.mcq, i);
+    showReason($('mcqAns'), p.mcq, rec);
+    $('mcqNext').hidden = false;
+    renderTop();
+    if (navigator.vibrate) navigator.vibrate(rec.mcqOk ? 12 : [10, 55, 10]);
+  }
+
+  function answerTF(p, i) {
+    var key = String(p.seq);
+    var rec = recOf(key);
+    if (rec.tf === p.tf.id) return;
+    var correct = p.tf.a ? 0 : 1;
+    rec.tf = p.tf.id; rec.tfPick = i; rec.tfOk = (i === correct);
+    putRec(key, rec);
+    var kids = $('tfOpts').children;
+    for (var k = 0; k < kids.length; k++) {
+      kids[k].disabled = true;
+      if (k === correct) kids[k].classList.add('correct');
+      else if (k === i) kids[k].classList.add('wrong');
+    }
+    var box = $('tfAns');
+    box.hidden = false; box.innerHTML = '';
+    var v = document.createElement('div');
+    v.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
+    v.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
+    var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
+    var pp = document.createElement('p'); pp.textContent = p.tf.r;
+    box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
+    $('tfNext').hidden = false;
+    renderTop();
+    if (navigator.vibrate) navigator.vibrate(rec.tfOk ? 12 : [10, 55, 10]);
+  }
+
+  function renderEssayAnswer(box, e, key, record) {
+    box.hidden = false;
+    box.innerHTML = '';
+    var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية — علّم على اللي كتبته';
+    box.appendChild(h);
+    var rec = recOf(key);
+    e.ans.forEach(function (line, i) {
+      var lab = document.createElement('label');
+      lab.className = 'check';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = !!(rec.ticks && rec.ticks[i]);
+      cb.addEventListener('change', function () {
+        var r = recOf(key);
+        r.ticks = r.ticks || {};
+        r.ticks[i] = cb.checked;
+        putRec(key, r);
+      });
+      var sp = document.createElement('span'); sp.textContent = line;
+      lab.appendChild(cb); lab.appendChild(sp);
+      box.appendChild(lab);
+    });
+    var note = document.createElement('p');
+    note.className = 'hint';
+    note.textContent = 'التقييم بتقديرك — مفيش تصحيح آلي، ومفيش X أحمر. لو عايز رأيي في إجابتك ابعتلي هي في الشات.';
+    box.appendChild(note);
+    var rates = document.createElement('div');
+    rates.className = 'rates';
+    [['ok', 'صح'], ['partial', 'ناقص'], ['no', 'غلط']].forEach(function (pair) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rate' + (rec.rate === pair[0] ? ' on' : '');
+      b.setAttribute('data-r', pair[0]);
+      b.textContent = pair[1];
+      b.addEventListener('click', function () {
+        var r = recOf(key);
+        r.rate = pair[0];
+        putRec(key, r);
+        var all = rates.querySelectorAll('.rate');
+        for (var j = 0; j < all.length; j++) all[j].classList.remove('on');
+        b.classList.add('on');
+        renderTop();
+      });
+      rates.appendChild(b);
+    });
+    box.appendChild(rates);
+    if (record) {
+      var r2 = recOf(key);
+      r2.essay = e.id;
+      putRec(key, r2);
+      renderTop();
+    }
+  }
+
+  function finishDaily() {
+    var key = String(seqOf(view));
+    var rec = recOf(key);
+    rec.done = true; putRec(key, rec);
+    showStep(3);
+    var t = totals();
+    $('doneMsg').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) + '.' : '';
+    renderTop();
+  }
+
+  function copyText(text, hintEl) {
+    if (!text) { hintEl.textContent = 'مفيش نص تنسخه'; return; }
+    var done = function () { hintEl.textContent = 'اتنسخ ✓'; setTimeout(function () { hintEl.textContent = ''; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () { hintEl.textContent = 'منع النسخ — حدد النص وانسخه'; });
+    } else { hintEl.textContent = 'حدد النص وانسخه يدوي'; }
+  }
+
+  /* ---------- practice ---------- */
+  var TOPICS = [['all', 'ALL'], ['HVAC', 'HVAC'], ['Plumbing', 'Plumbing'], ['Firefighting', 'Firefighting'], ['Revit', 'Revit'], ['Drafting', 'Drafting'], ['Mechanical Power', 'Mechanical Power']];
+
+  function renderFilters() {
+    var box = $('pFilters');
+    box.innerHTML = '';
+    TOPICS.forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chipf' + (practice.topic === t[0] ? ' on' : '');
+      b.setAttribute('data-t', t[0]);
+      b.textContent = t[1];
+      b.addEventListener('click', function () { practice.topic = t[0]; practice.current = null; nextPractice(); });
+      box.appendChild(b);
+    });
+  }
+
+  function pool(list) {
+    if (practice.topic === 'all') return list;
+    return list.filter(function (x) { return x.topic === practice.topic; });
+  }
+  function buildPracticePool() {
+    var out = [];
+    var kinds = practice.kind === 'all' ? ['mcq', 'tf', 'essay'] : [practice.kind];
+    kinds.forEach(function (k) {
+      var src = k === 'mcq' ? bank.mcq : (k === 'tf' ? bank.tf : bank.essay);
+      pool(src).forEach(function (it) { out.push({ kind: k, item: it }); });
+    });
+    // Keep practice from re-serving what was already shown today, unless that
+    // would leave too little to practise (small topic filters).
+    var used = seen();
+    var fresh = out.filter(function (x) { return used.indexOf(x.item.id) === -1; });
+    return fresh.length >= 8 ? fresh : out;
+  }
+  function renderMenu() {
+    var box = $('menuList');
+    box.innerHTML = '';
+    MENU.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'menuItem';
+      var t = document.createElement('b'); t.textContent = m[1];
+      var s2 = document.createElement('span'); s2.textContent = m[2];
+      b.appendChild(t); b.appendChild(s2);
+      b.addEventListener('click', function () {
+        if (m[0] === 'today') { renderDaily(); window.scrollTo(0, 0); return; }
+        practice.kind = m[0]; practice.topic = 'all'; practice.current = null;
+        nextPractice();
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function nextPractice() {
+    var list = buildPracticePool();
+    if (!list.length) return;
+    var one = list[Math.floor(Math.random() * list.length)];
+    if (practice.current && list.length > 1) {
+      var guard = 0;
+      while (one.item.id === practice.current.id && guard++ < 12) one = list[Math.floor(Math.random() * list.length)];
+    }
+    markSeen(one.item.id);
+    practice.current = one.kind === 'mcq' ? present(one.item) : one.item;
+    practice.currentKind = one.kind;
+    practice.answered = false;
+    renderPractice();
+  }
+
+  function renderPractice() {
+    $('menu').hidden = true;
+    if ($('factsCard')) $('factsCard').hidden = true;
+    $('practice').hidden = false;
+    $('practiceBtn').hidden = true;
+    $('slots').hidden = true;
+    $('slotNote').hidden = true;
+    $('mcqCard').hidden = true;
+    $('tfCard').hidden = true;
+    $('essayCard').hidden = true;
+    $('doneCard').hidden = true;
+    $('dateBar').textContent = 'تمرين حر';
+    renderFilters();
+
+    var it = practice.current;
+    var kind = practice.currentKind || (it.o ? 'mcq' : (typeof it.a === 'boolean' ? 'tf' : 'essay'));
+    var isMcq = (kind === 'mcq');
+    var isTf = (kind === 'tf');
+    var isEssay = (kind === 'essay');
+    badge($('pTopic'), it.topic, 'topic');
+    badge($('pDiff'), it.d, 'diff');
+    $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
+    $('pQ').textContent = it.q;
+    $('pSrc').textContent = 'المصدر: ' + (it.src || '');
+    $('pWrite').hidden = !isEssay;
+    $('pWriteRow').hidden = !isEssay;
+    $('pWrite').value = '';
+    $('pSaved').textContent = '';
+    var opts = $('pOpts');
+    opts.innerHTML = '';
+    $('pAns').hidden = true;
+    $('pReveal').hidden = !isEssay;
+    $('pReveal').disabled = true;
+    $('pReveal').classList.add('off');
+    $('pNext').hidden = true;
+    if (isTf) {
+      ['صح', 'غلط'].forEach(function (txt, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'opt';
+        var k = document.createElement('span'); k.className = 'k'; k.textContent = i === 0 ? 'أ' : 'ب';
+        var sp = document.createElement('span'); sp.textContent = txt;
+        b.appendChild(k); b.appendChild(sp);
+        b.addEventListener('click', function () { answerPracticeTF(i); });
+        opts.appendChild(b);
+      });
+    }
+    if (isMcq) {
+      it.o.forEach(function (text, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'opt';
+        var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
+        var s = document.createElement('span'); s.textContent = text;
+        b.appendChild(k); b.appendChild(s);
+        b.addEventListener('click', function () { answerPractice(i); });
+        opts.appendChild(b);
+      });
+    }
+  }
+
+  function answerPracticeTF(i) {
+    var q = practice.current;
+    if (practice.answered) return;
+    practice.answered = true;
+    var correct = q.a ? 0 : 1;
+    var kids = $('pOpts').children;
+    for (var k = 0; k < kids.length; k++) {
+      kids[k].disabled = true;
+      if (k === correct) kids[k].classList.add('correct');
+      else if (k === i) kids[k].classList.add('wrong');
+    }
+    var box = $('pAns');
+    box.hidden = false; box.innerHTML = '';
+    var v = document.createElement('div');
+    v.className = 'verdict ' + (i === correct ? 'ok' : 'no');
+    v.textContent = (i === correct ? 'صح ✓' : 'الإجابة الصح: ' + (q.a ? 'صح' : 'غلط'));
+    var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
+    var pp = document.createElement('p'); pp.textContent = q.r;
+    box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
+    $('pNext').hidden = false;
+    if (navigator.vibrate) navigator.vibrate(i === correct ? 12 : [10, 55, 10]);
+  }
+
+  function answerPractice(i) {
+    var q = practice.current;
+    if (practice.answered) return;
+    practice.answered = true;
+    paint($('pOpts'), q, i);
+    showReason($('pAns'), q, { mcqOk: i === q.a });
+    $('pReveal').hidden = true;
+    $('pNext').hidden = false;
+    if (navigator.vibrate) navigator.vibrate(i === q.a ? 12 : [10, 55, 10]);
+  }
+
+  function boot(data) {
+    bank = data;
+    $('factsClose').addEventListener('click', function () {
+      try { localStorage.setItem('mep-facts-day', ymd(cairoParts())); } catch (e) {}
+      $('factsCard').hidden = true; $('factsCard').setAttribute('data-off', '1');
+    });
+    $('mcqNext').addEventListener('click', function () { goStep(1); });
+    $('esWrite').addEventListener('input', function () {
+      var key = String(seqOf(view));
+      var r = recOf(key);
+      r.written = $('esWrite').value;
+      putRec(key, r);
+      $('esSaved').textContent = r.written ? 'محفوظ على جهازك' : '';
+      var ok = ($('esWrite').value || '').trim().length >= 10;
+      $('esReveal').disabled = !ok;
+      $('esReveal').classList.toggle('off', !ok);
+    });
+    $('esCopy').addEventListener('click', function () { copyText($('esWrite').value, $('esSaved')); });
+    $('pCopy').addEventListener('click', function () { copyText($('pWrite').value, $('pSaved')); });
+    $('pWrite').addEventListener('input', function () {
+      $('pSaved').textContent = 'مش محفوظ في التمرين';
+      var ok = ($('pWrite').value || '').trim().length >= 10;
+      $('pReveal').disabled = !ok;
+      $('pReveal').classList.toggle('off', !ok);
+    });
+    $('esReveal').addEventListener('click', function () {
+      var e = pairFor(view).essay;
+      renderEssayAnswer($('esAns'), e, String(seqOf(view)), true);
+      $('esReveal').hidden = true;
+      $('esDone').hidden = false;
+    });
+    $('esDone').addEventListener('click', finishDaily);
+    $('practiceBtn').addEventListener('click', function () { practice.kind = 'all'; practice.topic = 'all'; nextPractice(); });
+    $('menuBtn').addEventListener('click', function () {
+      if (!$('menu').hidden) { renderDaily(); window.scrollTo(0, 0); return; }
+      $('menu').hidden = false;
+      if ($('factsCard')) $('factsCard').hidden = true;
+      $('mcqCard').hidden = true; $('tfCard').hidden = true; $('essayCard').hidden = true; $('doneCard').hidden = true;
+      $('practice').hidden = true; $('practiceBtn').hidden = true; $('slots').hidden = true; $('slotNote').hidden = true;
+      renderMenu();
+    });
+    $('tfNext').addEventListener('click', function () { goStep(2); });
+    $('pBack').addEventListener('click', function () { window.scrollTo(0, 0); renderDaily(); });
+    $('pNext').addEventListener('click', nextPractice);
+    $('pReveal').addEventListener('click', function () {
+      var e = practice.current;
+      var box = $('pAns');
+      box.hidden = false;
+      box.innerHTML = '';
+      var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية';
+      var ul = document.createElement('ul');
+      e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
+      box.appendChild(h); box.appendChild(ul);
+      $('pReveal').hidden = true;
+      $('pNext').hidden = false;
+    });
+    renderDaily();
+  }
+
+  function getJSON(u) {
+    return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  Promise.all([
+    getJSON('bank-v2.json'),
+    getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
+    getJSON('essay-v2.json').catch(function () { return { items: [] }; }),
+    getJSON('tf-v2.json').catch(function () { return { items: [] }; }),
+    getJSON('facts-v2.json').catch(function () { return { items: [] }; })
+  ])
+    .then(function (r) {
+      var ex = (r[1] && r[1].r) || {};
+      var qs = (r[0] && r[0].items) || [];
+      qs.forEach(function (q) { if (q && !q.r && ex[q.id]) q.r = ex[q.id]; });
+      boot({
+        mcq: qs,
+        essay: (r[2] && r[2].items) || [],
+        tf: (r[3] && r[3].items) || [],
+        facts: (r[4] && r[4].items) || []
+      });
+    })
+    .catch(function () { $('loadErr').hidden = false; });
+
+  if ('serviceWorker' in navigator) {
+    var hadController = !!navigator.serviceWorker.controller;
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').then(function (reg) {
+        try { reg.update(); } catch (err) {}
+        setInterval(function () { try { reg.update(); } catch (err) {} }, 30 * 60 * 1000);
+      }).catch(function () {});
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (hadController && !window.__mepSwReload) { window.__mepSwReload = true; location.reload(); }
+    });
+  }
+})();

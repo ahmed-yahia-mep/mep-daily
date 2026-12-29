@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MEP Daily — preview</title>
+<meta name="description" content="MEP Daily — سؤال اختيار وسؤال مقالي كل يوم، من متوسط لصعب.">
+<meta name="theme-color" content="#05070c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MEP Daily">
+<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="plex-ar-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles-v2.css?v=2">
+<style>*[hidden]{display:none!important}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">MEP <b>DAILY</b></div>
+    <div class="hrow"><button class="idxbtn" id="menuBtn" type="button">الفهرس</button><div class="chip" id="streakChip" hidden></div></div>
+  </header>
+
+  <div class="datebar" id="dateBar"></div>
+  <p class="slotnote" id="slotNote"></p>
+  <div class="slots" id="slots"></div>
+  <div class="flowbar" id="flowBar" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <main id="main">
+    <section class="card facts" id="factsCard" hidden>
+      <div class="factsHead">
+        <span class="factsTitle">FACTS OF THE DAY</span>
+        <button class="factsClose" id="factsClose" type="button">تمام</button>
+      </div>
+      <div id="factsList"></div>
+    </section>
+    <section class="card" id="mcqCard" hidden>
+      <div class="meta">
+        <span class="badge topic" id="mcqTopic"></span>
+        <span class="badge diff" id="mcqDiff"></span>
+        <span class="step" id="mcqStep">سؤال ١ من ٣</span>
+      </div>
+      <h1 class="q" id="mcqQ"></h1>
+      <p class="srcline" id="mcqSrc"></p>
+      <div class="opts" id="mcqOpts"></div>
+      <div class="answer" id="mcqAns" hidden></div>
+      <button class="next" id="mcqNext" hidden>التالي: صح / غلط ←</button>
+    </section>
+
+
+    <section class="card" id="tfCard" hidden>
+      <div class="meta">
+        <span class="badge topic" id="tfTopic"></span>
+        <span class="badge diff" id="tfDiff"></span>
+        <span class="step">سؤال ٢ من ٣</span>
+      </div>
+      <h1 class="q" id="tfQ"></h1>
+      <p class="srcline" id="tfSrc"></p>
+      <div class="opts" id="tfOpts"></div>
+      <div class="answer" id="tfAns" hidden></div>
+      <button class="next" id="tfNext" hidden>التالي: السؤال المقالي ←</button>
+    </section>
+    <section class="card" id="essayCard" hidden>
+      <div class="meta">
+        <span class="badge topic" id="esTopic"></span>
+        <span class="badge diff" id="esDiff"></span>
+        <span class="step">سؤال ٣ من ٣</span>
+      </div>
+      <h1 class="q" id="esQ"></h1>
+      <p class="srcline" id="esSrc"></p>
+      <textarea class="write" id="esWrite" rows="3" placeholder="اكتب إجابتك هنا (لو حبيت)…"></textarea>
+      <div class="writerow"><button class="ghost" id="esCopy" type="button">انسخ إجابتي</button><span class="hint" id="esSaved"></span></div>
+      <button class="reveal" id="esReveal">شوف الإجابة</button>
+      <div class="answer" id="esAns" hidden></div>
+      <button class="next" id="esDone" hidden>خلصت أسئلة النهاردة ✓</button>
+    </section>
+
+    <section class="card done" id="doneCard" hidden>
+      <div class="tick">✓</div>
+      <h2>خلصت أسئلة النهاردة</h2>
+      <p class="muted" id="doneMsg"></p>
+      <p class="muted small">الأسئلة بتتغير كل يوم ١٢ بالليل بتوقيت القاهرة.</p>
+    </section>
+
+    <p class="loaderr" id="loadErr" hidden>الأسئلة مش راضية تحمل. افتح الصفحة تاني وأنا هجيبها من الكاش.</p>
+
+
+    <section id="menu" hidden>
+      <p class="menuTitle">INDEX</p>
+      <div class="menuList" id="menuList"></div>
+    </section>
+    <section id="practice" hidden>
+      <div class="pbar">
+        <button class="back" id="pBack" type="button">رجوع ←</button>
+        <div class="chips" id="pFilters"></div>
+      </div>
+      <section class="card">
+        <div class="meta">
+          <span class="badge topic" id="pTopic"></span>
+          <span class="badge diff" id="pDiff"></span>
+          <span class="step" id="pType"></span>
+        </div>
+        <h1 class="q" id="pQ"></h1>
+        <p class="srcline" id="pSrc"></p>
+        <textarea class="write" id="pWrite" rows="3" placeholder="اكتب إجابتك هنا (لو حبيت)…" hidden></textarea>
+        <div class="writerow" id="pWriteRow" hidden><button class="ghost" id="pCopy" type="button">انسخ إجابتي</button><span class="hint" id="pSaved"></span></div>
+        <div class="opts" id="pOpts"></div>
+        <div class="answer" id="pAns" hidden></div>
+        <button class="reveal" id="pReveal" hidden>شوف الإجابة</button>
+        <button class="next" id="pNext" hidden>سؤال تاني ←</button>
+      </section>
+    </section>
+
+    <button class="practice-entry" id="practiceBtn" type="button">
+      <b>تمرين</b><span>أسئلة زيادة من غير تذكير — براحتك</span>
+    </button>
+  </main>
+
+  <footer class="foot" id="foot"></footer>
+</div>
+<script src="app-v2.js?v=2"></script>
+</body>
+</html>
