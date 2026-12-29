@@ -360,9 +360,9 @@
     $('esAns').hidden = true;
     var esDone = rec.essay === p.essay.id;
     $('esReveal').hidden = esDone;
-    var typed = (rec.written || '').trim().length >= 10;
-    $('esReveal').disabled = !typed;
-    $('esReveal').classList.toggle('off', !typed);
+    // the reveal is always available: he does not have to write first
+    $('esReveal').disabled = false;
+    $('esReveal').classList.remove('off');
     $('esDone').hidden = !esDone;
     if (esDone) { renderEssayAnswer($('esAns'), p.essay, String(p.seq), false); $('esDone').hidden = false; }
     renderTop();
@@ -622,8 +622,8 @@
     opts.innerHTML = '';
     $('pAns').hidden = true;
     $('pReveal').hidden = !isEssay;
-    $('pReveal').disabled = true;
-    $('pReveal').classList.add('off');
+    $('pReveal').disabled = false;
+    $('pReveal').classList.remove('off');
     $('pNext').hidden = true;
     if (isTf) {
       ['صح', 'غلط'].forEach(function (txt, i) {
@@ -756,17 +756,15 @@
       r.written = $('esWrite').value;
       putRec(key, r);
       $('esSaved').textContent = r.written ? 'محفوظ على جهازك' : '';
-      var ok = ($('esWrite').value || '').trim().length >= 10;
-      $('esReveal').disabled = !ok;
-      $('esReveal').classList.toggle('off', !ok);
+      $('esReveal').disabled = false;
+      $('esReveal').classList.remove('off');
     });
     $('esCopy').addEventListener('click', function () { copyText($('esWrite').value, $('esSaved')); });
     $('pCopy').addEventListener('click', function () { copyText($('pWrite').value, $('pSaved')); });
     $('pWrite').addEventListener('input', function () {
       $('pSaved').textContent = 'مش محفوظ في التمرين';
-      var ok = ($('pWrite').value || '').trim().length >= 10;
-      $('pReveal').disabled = !ok;
-      $('pReveal').classList.toggle('off', !ok);
+      $('pReveal').disabled = false;
+      $('pReveal').classList.remove('off');
     });
     $('esReveal').addEventListener('click', function () {
       var e = pairFor(view).essay;
@@ -798,6 +796,9 @@
       box.appendChild(h); box.appendChild(ul);
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
+    });
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) { renderDaily(); window.scrollTo(0, 0); }
     });
     advanceOnOpen();
     state.facts = state.facts + 1; save();
