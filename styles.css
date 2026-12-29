@@ -255,4 +255,4 @@ body{
   *{animation:none!important;transition:none!important}
 }
 
-.bi{unicode-bidi:isolate;direction:ltr}
+.bi{unicode-bidi:isolate;direction:ltr;white-space:nowrap}
