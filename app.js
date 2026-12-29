@@ -77,9 +77,12 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
   var state = load();
+  if (typeof state.set !== 'number') state.set = 0;
+  if (typeof state.facts !== 'number') state.facts = 0;
+  if (!state.days) state.days = {};
   var now = cairoParts();
   var today = ymd(now);
-  var winNow = currentWin(parseInt(now.hour, 10) % 24, parseInt(now.minute, 10) % 60);
+  var winNow = state.set;   // the current set of three cards
   var day = dayNumber(today);
   var bank = null;
   var view = winNow;
@@ -92,7 +95,7 @@
     ['all', 'تمرين حر', 'MIXED']
   ];
 
-  function seqOf(w) { return day * WINS_PER_DAY + w; }
+  function seqOf(w) { return w; }   // the set number is the record key
   // Never trust a count from a data file: the array length is the only truth.
   // An index that lands on nothing walks forward to the next real item instead of
   // falling back to a constant, so a short file can never pin one question forever.
@@ -125,7 +128,7 @@
   var TOPIC_ORDER = ['HVAC', 'Plumbing', 'Firefighting', 'Revit', 'Drafting', 'Mechanical Power'];
   function dailyMcq(seq, s) {
     if (!bank.mcq.length) return null;
-    var t = TOPIC_ORDER[(day * WINS_PER_DAY + s) % TOPIC_ORDER.length];
+    var t = TOPIC_ORDER[seq % TOPIC_ORDER.length];
     var list = bank.mcq.filter(function (q) { return q.topic === t; });
     if (!list.length) list = bank.mcq;
     var n = mix32('m' + seq) % list.length, q = list[n], guard = 0;
@@ -143,13 +146,12 @@
   }
   var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077, Plumbing: 6271 };
   var FACT_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
-  function factsForWindow(winNo) {
+  function factsForCursor(cursor) {
     var out = [], all = (bank && bank.facts) || [];
-    var seed = day * WINS_PER_DAY + winNo;
     FACT_ORDER.forEach(function (t, i) {
       var list = all.filter(function (f) { return f.topic === t; });
       if (!list.length) return;
-      out.push(list[(seed * FACT_STRIDE[t] + i * 13) % list.length]);
+      out.push(list[(cursor * FACT_STRIDE[t] + i * 13) % list.length]);
     });
     return out;
   }
@@ -158,7 +160,7 @@
     if (!card) return;
     var todayKey = ymd(cairoParts()), dismissed = false;
     try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
-    var list = factsForWindow(view);
+    var list = factsForCursor(state.facts);
     if (dismissed) card.setAttribute('data-off', '1'); else card.removeAttribute('data-off');
     if (dismissed || !list.length) { card.hidden = true; return; }
     card.hidden = (typeof stepNow === 'number' && stepNow > 0);
@@ -176,16 +178,20 @@
     });
   }
   function recOf(key) { return state.slots[key] || {}; }
-  function putRec(key, rec) { state.slots[key] = rec; save(); }
+  function putRec(key, rec) {
+    state.slots[key] = rec;
+    state.days[today] = true;
+    // no backlog: only the set being worked on is kept
+    for (var k in state.slots) if (k !== key) delete state.slots[k];
+    save();
+  }
 
   function streak() {
-    var n = 0, d = day;
-    var has = function (dn) {
-      for (var s = 0; s < WINS_PER_DAY; s++) if (state.slots[String(dn * WINS_PER_DAY + s)]) return true;
-      return false;
-    };
-    if (!has(d)) d -= 1;
-    while (has(d)) { n++; d--; }
+    var n = 0;
+    var d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)));
+    var key = function (dt) { return dt.toISOString().slice(0, 10); };
+    if (!state.days[key(d)]) d = new Date(d.getTime() - 86400000);
+    while (state.days[key(d)]) { n++; d = new Date(d.getTime() - 86400000); }
     return n;
   }
   function totals() {
@@ -256,7 +262,7 @@
     $('practiceBtn').hidden = false;
     if ($('slots')) $('slots').hidden = false;
     if ($('slotNote')) $('slotNote').hidden = false;
-    view = winNow;
+    view = winNow = state.set;
     var p = pairFor(view);
     var rec = recOf(String(p.seq));
     $('doneCard').hidden = true;
@@ -458,6 +464,20 @@
       r2.essay = e.id;
       putRec(key, r2);
       renderTop();
+    }
+  }
+
+  function setComplete(rec) {
+    if (!rec) return false;
+    return rec.done === true || (!!rec.mcq && !!rec.tf && !!rec.essay);
+  }
+  // Called on every load and every return to the foreground. A finished set
+  // gives way to the next one; an unfinished set stays put so nothing is skipped.
+  function advanceOnOpen() {
+    var rec = recOf(String(state.set));
+    if (setComplete(rec)) {
+      state.set = state.set + 1;
+      save();
     }
   }
 
@@ -674,8 +694,7 @@
   }
   function fireReminder(slot) {
     if (notifyState() !== 'granted') return;
-    var rec = recOf(String(seqOf(slot)));
-    if (rec && rec.done) return;
+
     navigator.serviceWorker.ready.then(function (reg) {
       reg.showNotification('MEP Daily — ' + winRange(slot), {
         body: 'سؤال اختيار، سؤال صح/غلط، وسؤال مقالي مستنيينك',
@@ -757,21 +776,20 @@
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
     });
-    setInterval(function () {
-      var parts = cairoParts();
-      var w = currentWin(parseInt(parts.hour, 10) % 24, parseInt(parts.minute, 10) % 60);
-      var d = dayNumber(ymd(parts));
-      if (w !== winNow || d !== day) {
-        day = d; winNow = w; view = w;
-        renderDaily();
-        if (notifyState() === 'granted') scheduleReminder();
-      }
-    }, 60000);
+    advanceOnOpen();
+    state.facts = state.facts + 1; save();
     var nb = $('notifyBtn');
     if (nb) nb.addEventListener('click', askNotify);
     paintNotifyBtn();
     scheduleReminder();
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { paintNotifyBtn(); scheduleReminder(); } });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) return;
+      advanceOnOpen();
+      state.facts = state.facts + 1; save();
+      renderDaily();
+      paintNotifyBtn();
+      scheduleReminder();
+    });
     renderDaily();
   }
 
