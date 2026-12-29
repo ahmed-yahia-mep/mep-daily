@@ -162,10 +162,35 @@
   // discipline rotation shifts with the day so every topic keeps coming round.
   // Within the discipline the question is chosen by a hash of the sequence, so
   // consecutive slots and consecutive days never walk in step.
-  var TOPIC_ORDER = ['HVAC', 'Plumbing', 'Firefighting', 'Revit', 'Drafting', 'Mechanical Power'];
+  // weights he asked for: MEP dominates, Firefighting and HVAC ahead of Plumbing,
+  // the other three are occasional treats. A set of three never carries two treats.
+  var TOPIC_W = { HVAC: 34, Firefighting: 30, Plumbing: 20, 'Mechanical Power': 6, Revit: 5, Drafting: 5 };
+  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing', 'Mechanical Power', 'Revit', 'Drafting'];
+  var MEP_TOPICS = ['HVAC', 'Firefighting', 'Plumbing'];
+  var TOPIC_BAG = [], MEP_BAG = [];
+  (function () {
+    for (var i = 0; i < TOPIC_ORDER.length; i++) {
+      var t = TOPIC_ORDER[i], n = TOPIC_W[t] || 0;
+      for (var k = 0; k < n; k++) { TOPIC_BAG.push(t); if (MEP_TOPICS.indexOf(t) !== -1) MEP_BAG.push(t); }
+    }
+  })();
+  function topicFor(seq) {
+    var setIdx = Math.floor(seq / 3), pos = ((seq % 3) + 3) % 3;
+    function draw(bag, k) {
+      var x = (((setIdx * 3 + k) * 0.6180339887498949) % 1 + 1) % 1;
+      return bag[Math.floor(x * bag.length) % bag.length];
+    }
+    var t = draw(TOPIC_BAG, pos);
+    if (pos > 0 && MEP_TOPICS.indexOf(t) === -1) {
+      var prevNonMep = 0;
+      for (var i = 0; i < pos; i++) if (MEP_TOPICS.indexOf(draw(TOPIC_BAG, i)) === -1) prevNonMep++;
+      if (prevNonMep) t = draw(MEP_BAG, pos + 7);
+    }
+    return t;
+  }
   function dailyMcq(seq, s) {
     if (!bank.mcq.length) return null;
-    var t = TOPIC_ORDER[seq % TOPIC_ORDER.length];
+    var t = topicFor(seq);
     var list = bank.mcq.filter(function (q) { return q.topic === t; });
     if (!list.length) list = bank.mcq;
     // the set number indexes the list directly: reopening an unfinished set
