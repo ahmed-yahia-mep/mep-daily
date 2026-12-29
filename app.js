@@ -73,11 +73,17 @@
       else if (/[0-9A-Za-z]/.test(seg)) {
         // keep the spaces outside the island, or the words either side collide
         var m = seg.match(/^(\s*)([\s\S]*?)(\s*)$/);
-        var core = m[2], tail = '';
-        // a parenthesis glued to a Latin term must sit outside the island, or it mirrors
-        while (core.charAt(core.length - 1) === '(') { tail = '(' + tail; core = core.slice(0, -1); }
-        if (tail) core = core.replace(/[ \t]+$/, '');
-        out += m[1] + '<span class="bi" dir="ltr">' + esc(core) + '</span>' + (tail ? ' ' + tail : '') + m[3];
+        // brackets never belong inside the island: they stay in the Arabic flow
+        var chunks = m[2].split(/([()\[\]])/);
+        var inner = '';
+        for (var ci = 0; ci < chunks.length; ci++) {
+          var ch = chunks[ci];
+          if (!ch) continue;
+          if (/[()\[\]]/.test(ch)) inner += esc(ch);
+          else if (/[0-9A-Za-z]/.test(ch)) inner += '<span class="bi" dir="ltr">' + esc(ch) + '</span>';
+          else inner += esc(ch);
+        }
+        out += m[1] + inner + m[3];
       }
       else out += esc(seg);
     }
@@ -327,6 +333,7 @@
     }
     var fc = $('factsCard');
     if (fc) fc.hidden = true;
+    if (factsScreen) applyFactsScreen();
   }
   function goStep(n) {
     showStep(n);
