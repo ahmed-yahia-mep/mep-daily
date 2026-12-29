@@ -187,7 +187,7 @@
     if (!card) return;
     // the facts panel belongs to the open, not to the day: dismissing hides it now only
     var list = factsForCursor(state.facts);
-    if (!list.length) { card.hidden = true; return; }
+    if (!list.length) { card.hidden = true; if (!((bank && bank.facts) || []).length) refetchFacts(1); return; }
     // the facts panel leads every open, whatever step the card is on
     card.hidden = false;
     var box = $('factsList');
@@ -800,8 +800,10 @@
     window.addEventListener('pageshow', function (e) {
       if (e.persisted) { renderDaily(); window.scrollTo(0, 0); }
     });
+    window.__mepRich = rich;
     advanceOnOpen();
     state.facts = state.facts + 1; save();
+    if (!((bank.facts || []).length)) refetchFacts(10);
     var nb = $('notifyBtn');
     if (nb) nb.addEventListener('click', askNotify);
     paintNotifyBtn();
@@ -817,15 +819,32 @@
     renderDaily();
   }
 
-  function getJSON(u) {
-    return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  function getJSON(u, tries) {
+    return fetch(u, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .catch(function (e) {
+        if (tries && tries > 0) {
+          return new Promise(function (res) { setTimeout(res, 450); }).then(function () { return getJSON(u, tries - 1); });
+        }
+        throw e;
+      });
+  }
+  // facts are the first thing he sees: if the fetch loses a cold start, keep trying
+  function refetchFacts(n) {
+    if (n <= 0) return;
+    setTimeout(function () {
+      getJSON('facts.json', 1).then(function (d) {
+        var items = (d && d.items) || [];
+        if (items.length) { bank.facts = items; renderFacts(); }
+        else refetchFacts(n - 1);
+      }).catch(function () { refetchFacts(n - 1); });
+    }, 1200);
   }
   Promise.all([
     getJSON('bank.json'),
     getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
     getJSON('essay.json').catch(function () { return { items: [] }; }),
     getJSON('tf.json').catch(function () { return { items: [] }; }),
-    getJSON('facts.json').catch(function () { return { items: [] }; })
+    getJSON('facts.json', 4).catch(function () { return { items: [] }; })
   ])
     .then(function (r) {
       var ex = (r[1] && r[1].r) || {};
