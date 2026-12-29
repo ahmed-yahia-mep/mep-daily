@@ -131,8 +131,9 @@
     var t = TOPIC_ORDER[seq % TOPIC_ORDER.length];
     var list = bank.mcq.filter(function (q) { return q.topic === t; });
     if (!list.length) list = bank.mcq;
-    // deterministic per set: reopening an unfinished set must show the same card
-    var n = mix32('m' + seq) % list.length;
+    // the set number indexes the list directly: reopening an unfinished set
+    // always shows the same card, and the next set always moves on
+    var n = ((seq % list.length) + list.length) % list.length;
     return list[n];
   }
   function pairFor(s) {
