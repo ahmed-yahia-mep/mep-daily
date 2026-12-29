@@ -43,6 +43,7 @@
     return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src };
   }
   var $ = function (id) { return document.getElementById(id); };
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
   // Mixed Arabic/Latin lines reorder under the bidi algorithm: "68°C" comes out
   // "C°68" and a lone Latin word jumps to the wrong end. Isolating every ASCII
   // run keeps numbers, units and English terms in the order they were written.
@@ -72,7 +73,10 @@
       else if (/[0-9A-Za-z]/.test(seg)) {
         // keep the spaces outside the island, or the words either side collide
         var m = seg.match(/^(\s*)([\s\S]*?)(\s*)$/);
-        out += m[1] + '<span class="bi" dir="ltr">' + esc(m[2]) + '</span>' + m[3];
+        var core = m[2], tail = '';
+        // a parenthesis glued to a Latin term must sit outside the island, or it mirrors
+        while (core.charAt(core.length - 1) === '(') { tail = '(' + tail; core = core.slice(0, -1); }
+        out += m[1] + '<span class="bi" dir="ltr">' + esc(core) + '</span>' + (tail ? ' ' + tail : '') + m[3];
       }
       else out += esc(seg);
     }
@@ -181,11 +185,9 @@
   function renderFacts() {
     var card = $('factsCard');
     if (!card) return;
-    var todayKey = ymd(cairoParts()), dismissed = false;
-    try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
+    // the facts panel belongs to the open, not to the day: dismissing hides it now only
     var list = factsForCursor(state.facts);
-    if (dismissed) card.setAttribute('data-off', '1'); else card.removeAttribute('data-off');
-    if (dismissed || !list.length) { card.hidden = true; return; }
+    if (!list.length) { card.hidden = true; return; }
     card.hidden = (typeof stepNow === 'number' && stepNow > 0);
     var box = $('factsList');
     box.innerHTML = '';
@@ -272,7 +274,7 @@
       c.classList.add('enter');
     }
     var fc = $('factsCard');
-    if (fc) fc.hidden = (n > 0) || fc.getAttribute('data-off') === '1';
+    if (fc) fc.hidden = (n > 0);
   }
   function goStep(n) {
     showStep(n);
@@ -745,10 +747,7 @@
   }
   function boot(data) {
     bank = data;
-    $('factsClose').addEventListener('click', function () {
-      try { localStorage.setItem('mep-facts-day', ymd(cairoParts())); } catch (e) {}
-      $('factsCard').hidden = true; $('factsCard').setAttribute('data-off', '1');
-    });
+    $('factsClose').addEventListener('click', function () { $('factsCard').hidden = true; });
     $('mcqNext').addEventListener('click', function () { goStep(1); });
     $('esWrite').addEventListener('input', function () {
       var key = String(seqOf(view));
