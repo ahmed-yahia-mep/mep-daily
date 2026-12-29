@@ -277,3 +277,17 @@ body{
   letter-spacing:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s var(--ease),background .12s var(--ease)}
 .factsGo:hover{background:#f7cd63}
 .factsGo:active{transform:translateY(1px)}
+
+/* ---- topic picker: boxed colour chips and a boxed way back ---- */
+.topicGrid{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 18px}
+.topicChip{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:14px;
+  padding:13px 16px;min-height:46px;font-family:var(--sans);font-size:15px;font-weight:600;
+  color:#081428;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  box-shadow:0 1px 0 rgba(255,255,255,.18) inset;transition:transform .12s var(--ease)}
+.topicChip:active{transform:translateY(1px)}
+.topicChip .cnt{font-size:12px;font-weight:600;opacity:.72}
+.backBox{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  min-height:48px;border-radius:14px;border:1px solid rgba(160,200,255,.35);
+  background:rgba(150,190,255,.08);color:var(--ink);font-family:var(--sans);
+  font-size:15px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.backBox:active{transform:translateY(1px)}
