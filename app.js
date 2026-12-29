@@ -168,9 +168,9 @@
       var row = document.createElement('div'); row.className = 'factRow';
       var b = document.createElement('span'); b.className = 'badge topic';
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
-      var p = document.createElement('p'); p.className = 'factText'; tx(p, f.t);
+      var p = document.createElement('p'); p.className = 'factText'; p.textContent = f.t;
       var s = document.createElement('p'); s.className = 'factSrc';
-      tx(s, f.src ? 'Source: ' + f.src : '');
+      s.textContent = f.src ? 'Source: ' + f.src : '';
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       box.appendChild(row);
     });
@@ -270,15 +270,15 @@
     if (p.mcq) markSeen(p.mcq.id);
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
-    tx($('mcqQ'), p.mcq.q);
-    tx($('mcqSrc'), 'المصدر: ' + (p.mcq.src || ''));
+    $('mcqQ').textContent = p.mcq.q;
+    $('mcqSrc').textContent = 'المصدر: ' + (p.mcq.src || '');
     var opts = $('mcqOpts');
     opts.innerHTML = '';
     p.mcq.o.forEach(function (text, i) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'opt';
       var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-      var s = document.createElement('span'); tx(s, text);
+      var s = document.createElement('span'); s.textContent = text;
       b.appendChild(k); b.appendChild(s);
       b.addEventListener('click', function () { answerDaily(p, i); });
       opts.appendChild(b);
@@ -290,8 +290,8 @@
 
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
-    tx($('tfQ'), p.tf.q);
-    tx($('tfSrc'), 'المصدر: ' + (p.tf.src || ''));
+    $('tfQ').textContent = p.tf.q;
+    $('tfSrc').textContent = 'المصدر: ' + (p.tf.src || '');
     var topts = $('tfOpts');
     topts.innerHTML = '';
     ['صح', 'غلط'].forEach(function (txt, i) {
@@ -320,14 +320,14 @@
       vv.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
       vv.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
       var hh = document.createElement('h3'); hh.textContent = 'ليه؟';
-      var pq = document.createElement('p'); tx(pq, p.tf.r);
+      var pq = document.createElement('p'); pq.textContent = p.tf.r;
       $('tfAns').appendChild(vv); $('tfAns').appendChild(hh); $('tfAns').appendChild(pq);
     }
 
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
-    tx($('esQ'), p.essay.q);
-    tx($('esSrc'), 'المصدر: ' + (p.essay.src || ''));
+    $('esQ').textContent = p.essay.q;
+    $('esSrc').textContent = 'المصدر: ' + (p.essay.src || '');
     var w = $('esWrite');
     w.value = rec.written || '';
     w.disabled = false;
@@ -368,7 +368,7 @@
     else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
     if (v.textContent) box.appendChild(v);
     var h = document.createElement('h3'); h.textContent = 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a];
-    var p1 = document.createElement('p'); tx(p1, q.r);
+    var p1 = document.createElement('p'); p1.textContent = q.r;
     box.appendChild(h); box.appendChild(p1);
   }
 
@@ -429,7 +429,7 @@
         r.ticks[i] = cb.checked;
         putRec(key, r);
       });
-      var sp = document.createElement('span'); tx(sp, line);
+      var sp = document.createElement('span'); sp.textContent = line;
       lab.appendChild(cb); lab.appendChild(sp);
       box.appendChild(lab);
     });
@@ -587,8 +587,8 @@
     badge($('pTopic'), it.topic, 'topic');
     badge($('pDiff'), it.d, 'diff');
     $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
-    tx($('pQ'), it.q);
-    tx($('pSrc'), 'المصدر: ' + (it.src || ''));
+    $('pQ').textContent = it.q;
+    $('pSrc').textContent = 'المصدر: ' + (it.src || '');
     $('pWrite').hidden = !isEssay;
     $('pWriteRow').hidden = !isEssay;
     $('pWrite').value = '';
@@ -616,7 +616,7 @@
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'opt';
         var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-        var s = document.createElement('span'); tx(s, text);
+        var s = document.createElement('span'); s.textContent = text;
         b.appendChild(k); b.appendChild(s);
         b.addEventListener('click', function () { answerPractice(i); });
         opts.appendChild(b);
@@ -641,7 +641,7 @@
     v.className = 'verdict ' + (i === correct ? 'ok' : 'no');
     v.textContent = (i === correct ? 'صح ✓' : 'الإجابة الصح: ' + (q.a ? 'صح' : 'غلط'));
     var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
-    var pp = document.createElement('p'); tx(pp, q.r);
+    var pp = document.createElement('p'); pp.textContent = q.r;
     box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
     $('pNext').hidden = false;
     if (navigator.vibrate) navigator.vibrate(i === correct ? 12 : [10, 55, 10]);
@@ -769,7 +769,7 @@
       box.innerHTML = '';
       var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية';
       var ul = document.createElement('ul');
-      e.ans.forEach(function (line) { var li = document.createElement('li'); tx(li, line); ul.appendChild(li); });
+      e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
       box.appendChild(h); box.appendChild(ul);
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
