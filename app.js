@@ -76,6 +76,7 @@
         var core = m[2], tail = '';
         // a parenthesis glued to a Latin term must sit outside the island, or it mirrors
         while (core.charAt(core.length - 1) === '(') { tail = '(' + tail; core = core.slice(0, -1); }
+        if (tail) core = core.replace(/[ \t]+$/, '');
         out += m[1] + '<span class="bi" dir="ltr">' + esc(core) + '</span>' + (tail ? ' ' + tail : '') + m[3];
       }
       else out += esc(seg);
