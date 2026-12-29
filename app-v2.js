@@ -636,6 +636,66 @@
     if (navigator.vibrate) navigator.vibrate(i === q.a ? 12 : [10, 55, 10]);
   }
 
+
+  /* ---- slot reminders -------------------------------------------------------
+     The browser can only notify while this app is installed and the phone lets it;
+     a closed app with the screen locked needs a push server or the Android shell.
+     Sound is the phone's own: the notification goes out on the default channel
+     (no silent flag, no custom sound). */
+  var NOTIFY_TIMER = null;
+  function notifySupported() {
+    return ('Notification' in window) && ('serviceWorker' in navigator);
+  }
+  function notifyState() {
+    if (!notifySupported()) return 'unsupported';
+    return Notification.permission;
+  }
+  function paintNotifyBtn() {
+    var b = $('notifyBtn');
+    if (!b) return;
+    var st = notifyState();
+    if (st === 'unsupported') { b.hidden = true; return; }
+    b.hidden = false;
+    b.textContent = st === 'granted' ? 'التنبيه شغال ✓' : (st === 'denied' ? 'التنبيه مقفول' : 'فعّل التنبيه');
+    b.setAttribute('data-st', st);
+  }
+  function nextSlotAt(now) {
+    var parts = cairoParts(now), h = parseInt(parts.hour, 10), m = parseInt(parts.minute, 10);
+    var mins = h * 60 + m, best = null;
+    for (var i = 0; i < SLOTS.length; i++) {
+      var at = SLOTS[i].h * 60;
+      if (at > mins + 1) { best = { slot: i, mins: at - mins }; break; }
+    }
+    if (!best) best = { slot: 0, mins: 24 * 60 - mins };
+    return best;
+  }
+  function fireReminder(slot) {
+    if (notifyState() !== 'granted') return;
+    navigator.serviceWorker.ready.then(function (reg) {
+      reg.showNotification('MEP Daily — ' + SLOTS[slot].label, {
+        body: 'سؤال اختيار، سؤال صح/غلط، وسؤال مقالي مستنيينك',
+        tag: 'mep-slot-' + slot,
+        icon: 'icon-192-v2.png',
+        badge: 'favicon-32.png',
+        silent: false,
+        vibrate: [80, 40, 80],
+        data: { slot: String(slot) }
+      });
+    }).catch(function () {});
+  }
+  function scheduleReminder() {
+    if (notifyState() !== 'granted') return;
+    if (NOTIFY_TIMER) clearTimeout(NOTIFY_TIMER);
+    var nx = nextSlotAt(new Date());
+    var ms = nx.mins * 60000;
+    if (ms > 6 * 3600000) { NOTIFY_TIMER = setTimeout(scheduleReminder, 6 * 3600000); return; }
+    NOTIFY_TIMER = setTimeout(function () { fireReminder(nx.slot); scheduleReminder(); }, ms);
+  }
+  function askNotify() {
+    if (!notifySupported()) return;
+    if (Notification.permission === 'granted') { scheduleReminder(); paintNotifyBtn(); return; }
+    Notification.requestPermission().then(function () { paintNotifyBtn(); scheduleReminder(); }).catch(function () {});
+  }
   function boot(data) {
     bank = data;
     $('factsClose').addEventListener('click', function () {
@@ -692,6 +752,11 @@
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
     });
+    var nb = $('notifyBtn');
+    if (nb) nb.addEventListener('click', askNotify);
+    paintNotifyBtn();
+    scheduleReminder();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { paintNotifyBtn(); scheduleReminder(); } });
     renderDaily();
   }
 
@@ -721,7 +786,7 @@
   if ('serviceWorker' in navigator) {
     var hadController = !!navigator.serviceWorker.controller;
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').then(function (reg) {
+      navigator.serviceWorker.register('sw-v2.js').then(function (reg) {
         try { reg.update(); } catch (err) {}
         setInterval(function () { try { reg.update(); } catch (err) {} }, 30 * 60 * 1000);
       }).catch(function () {});
