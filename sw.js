@@ -2,8 +2,8 @@
    Page + app code: network-first (a stale UI must never survive an update).
    Fonts + icons: cache-first (they never change).
    Offline: falls back to the last cached copy. */
-var CACHE = 'mep-daily-v20';
-var PAGE = ['./', './index.html', './app.js', './styles.css', './manifest.webmanifest', './bank-v44.json', './essay.json', './tf.json', './facts.json', './meta.json'];
+var CACHE = 'mep-daily-v21';
+var PAGE = ['./', './index.html', './app.js', './styles.css', './manifest.webmanifest', './bank.json', './essay.json', './tf.json', './facts.json', './meta.json'];
 var STATIC = ['./cairo-arabic.woff2', './cairo-latin.woff2', './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-512-v2.png', './apple-touch-icon.png', './favicon-32.png'];
 var TIMEOUT = 4000;
 
@@ -63,4 +63,26 @@ self.addEventListener('fetch', function (e) {
 
   if (isPage || isCode) { e.respondWith(networkFirst(req)); }
   else { e.respondWith(cacheFirst(req)); }
+});
+
+/* ---- notifications: default channel, so the phone plays its own sound ---- */
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var slot = (e.notification.data && e.notification.data.slot) || '';
+  var url = './' + (slot ? ('?slot=' + slot) : '');
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].url.indexOf('mep-daily') !== -1) { list[i].focus(); return; }
+    }
+    return clients.openWindow(url);
+  }));
+});
+self.addEventListener('push', function (e) {
+  var d = { title: 'MEP Daily', body: 'أسئلة النهاردة مستنياك', slot: '' };
+  try { if (e.data) d = Object.assign(d, e.data.json()); } catch (err) {}
+  e.waitUntil(self.registration.showNotification(d.title, {
+    body: d.body, tag: 'mep-slot-' + (d.slot || 'now'),
+    icon: './icon-192-v2.png', badge: './favicon-32.png',
+    silent: false, vibrate: [80, 40, 80], data: { slot: d.slot || '' }
+  }));
 });
