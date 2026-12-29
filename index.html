@@ -12,7 +12,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="MEP Daily">
-<link rel="stylesheet" href="styles.css?v=44">
+<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="plex-ar-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=45">
 <style>*[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -25,6 +27,7 @@
   <div class="datebar" id="dateBar"></div>
   <p class="slotnote" id="slotNote"></p>
   <div class="slots" id="slots"></div>
+  <div class="flowbar" id="flowBar" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <main id="main">
     <section class="card facts" id="factsCard" hidden>
@@ -38,13 +41,13 @@
       <div class="meta">
         <span class="badge topic" id="mcqTopic"></span>
         <span class="badge diff" id="mcqDiff"></span>
-        <span class="step" id="mcqStep">سؤال ١ من ٣</span>
+        <span class="step" id="mcqStep">١ من ٣</span>
       </div>
       <h1 class="q" id="mcqQ"></h1>
       <p class="srcline" id="mcqSrc"></p>
       <div class="opts" id="mcqOpts"></div>
       <div class="answer" id="mcqAns" hidden></div>
-      <button class="next" id="mcqNext" hidden>السؤال المقالي ←</button>
+      <button class="next" id="mcqNext" hidden>التالي: صح / غلط ←</button>
     </section>
 
 
@@ -52,19 +55,19 @@
       <div class="meta">
         <span class="badge topic" id="tfTopic"></span>
         <span class="badge diff" id="tfDiff"></span>
-        <span class="step">سؤال ٢ من ٣</span>
+        <span class="step">٢ من ٣</span>
       </div>
       <h1 class="q" id="tfQ"></h1>
       <p class="srcline" id="tfSrc"></p>
       <div class="opts" id="tfOpts"></div>
       <div class="answer" id="tfAns" hidden></div>
-      <button class="next" id="tfNext" hidden>السؤال المقالي ←</button>
+      <button class="next" id="tfNext" hidden>التالي: السؤال المقالي ←</button>
     </section>
     <section class="card" id="essayCard" hidden>
       <div class="meta">
         <span class="badge topic" id="esTopic"></span>
         <span class="badge diff" id="esDiff"></span>
-        <span class="step">سؤال ٣ من ٣</span>
+        <span class="step">٣ من ٣</span>
       </div>
       <h1 class="q" id="esQ"></h1>
       <p class="srcline" id="esSrc"></p>
@@ -111,6 +114,7 @@
       </section>
     </section>
 
+    <div class="setrow"><button class="ghost" id="notifyBtn" type="button" hidden>فعّل التنبيه</button></div>
     <button class="practice-entry" id="practiceBtn" type="button">
       <b>تمرين</b><span>أسئلة زيادة من غير تذكير — براحتك</span>
     </button>
@@ -118,6 +122,6 @@
 
   <footer class="foot" id="foot"></footer>
 </div>
-<script src="app.js?v=44"></script>
+<script src="app.js?v=45"></script>
 </body>
 </html>
