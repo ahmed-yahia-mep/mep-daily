@@ -73,21 +73,25 @@
       else if (/[0-9A-Za-z]/.test(seg)) {
         // keep the spaces outside the island, or the words either side collide
         var m = seg.match(/^(\s*)([\s\S]*?)(\s*)$/);
-        // brackets never belong inside the island: they stay in the Arabic flow
-        var chunks = m[2].split(/([()\[\]])/);
-        var inner = '';
-        for (var ci = 0; ci < chunks.length; ci++) {
-          var ch = chunks[ci];
-          if (!ch) continue;
-          if (/[()\[\]]/.test(ch)) inner += esc(ch);
-          else if (/[0-9A-Za-z]/.test(ch)) inner += '<span class="bi" dir="ltr">' + esc(ch) + '</span>';
-          else inner += esc(ch);
-        }
-        out += m[1] + inner + m[3];
+        // an island holds letters, digits and inner punctuation only: peel anything
+        // else off both ends (colon, period, comma, dash, bracket, space) into the Arabic flow
+        var core = m[2], i0 = 0, i1 = core.length;
+        while (i0 < i1 && !/[0-9A-Za-z]/.test(core.charAt(i0))) i0++;
+        while (i1 > i0 && !/[0-9A-Za-z]/.test(core.charAt(i1 - 1))) i1--;
+        var lead = core.slice(0, i0), body = core.slice(i0, i1), trail = core.slice(i1);
+        out += m[1] + esc(lead) + (body ? '<span class="bi" dir="ltr">' + esc(body) + '</span>' : '') + esc(trail) + m[3];
       }
       else out += esc(seg);
     }
     el.innerHTML = out;
+  }
+  // a source line: "المصدر:" is one unbreakable RTL unit, the source flows left of it
+  function richSrc(el, src) {
+    if (!el) return;
+    el.innerHTML = '<span class="srcLabel">المصدر:</span> ';
+    var box = document.createElement('span');
+    rich(box, src || '');
+    el.appendChild(box);
   }
   function cairoParts(d) {
     var f = new Intl.DateTimeFormat('en-GB', {
@@ -250,7 +254,7 @@
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
       var p = document.createElement('p'); p.className = 'factText'; rich(p, f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
-      rich(s, f.src ? 'المصدر: ' + f.src : '');
+      if (f.src) richSrc(s, f.src);
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       if (f.x) {
         var ex = document.createElement('span'); ex.className = 'explain'; ex.textContent = 'اشرحلي';
@@ -359,7 +363,7 @@
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
     rich($('mcqQ'), p.mcq.q);
-    rich($('mcqSrc'), 'المصدر: ' + (p.mcq.src || ''));
+    richSrc($('mcqSrc'), p.mcq.src || '');
     var opts = $('mcqOpts');
     opts.innerHTML = '';
     p.mcq.o.forEach(function (text, i) {
@@ -379,7 +383,7 @@
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
     rich($('tfQ'), p.tf.q);
-    rich($('tfSrc'), 'المصدر: ' + (p.tf.src || ''));
+    richSrc($('tfSrc'), p.tf.src || '');
     var topts = $('tfOpts');
     topts.innerHTML = '';
     ['صح', 'غلط'].forEach(function (txt, i) {
@@ -415,7 +419,7 @@
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
     rich($('esQ'), p.essay.q);
-    rich($('esSrc'), 'المصدر: ' + (p.essay.src || ''));
+    richSrc($('esSrc'), p.essay.src || '');
     var w = $('esWrite');
     w.value = rec.written || '';
     w.disabled = false;
@@ -675,7 +679,7 @@
     badge($('pDiff'), it.d, 'diff');
     $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
     $('pQ').textContent = it.q;
-    $('pSrc').textContent = 'المصدر: ' + (it.src || '');
+    richSrc($('pSrc'), it.src || '');
     $('pWrite').hidden = !isEssay;
     $('pWriteRow').hidden = !isEssay;
     $('pWrite').value = '';
