@@ -195,7 +195,7 @@
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
       var p = document.createElement('p'); p.className = 'factText'; rich(p, f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
-      rich(s, f.src ? 'Source: ' + f.src : '');
+      rich(s, f.src ? 'المصدر: ' + f.src : '');
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       box.appendChild(row);
     });
