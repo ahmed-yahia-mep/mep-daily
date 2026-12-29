@@ -46,33 +46,13 @@
   // Mixed Arabic/Latin lines reorder under the bidi algorithm: "68°C" comes out
   // "C°68" and a lone Latin word jumps to the wrong end. Isolating every ASCII
   // run keeps numbers, units and English terms in the order they were written.
-  var BIDI = /[\u0000-\u007F\u00B0\u00B5\u2013\u2014\u2018\u2019\u201C\u201D]+/g;
-  function bx(t) {
-    if (t === null || t === undefined) return '';
-    return String(t).replace(BIDI, function (m) {
-      if (!/[A-Za-z0-9]/.test(m)) return m;
-      return '\u2068' + m + '\u2069';
-    });
+  // Mixed Arabic/Latin lines: the browser picks the base direction per element
+  // (dir=auto), which keeps an English sentence readable and an Arabic one RTL.
+  function tx(el, t) {
+    if (!el) return;
+    el.textContent = (t === null || t === undefined) ? '' : String(t);
+    el.setAttribute('dir', 'auto');
   }
-
-  function cairoParts(d) {
-    var f = new Intl.DateTimeFormat('en-GB', {
-      timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hour12: false
-    });
-    var o = {};
-    f.formatToParts(d || new Date()).forEach(function (p) { o[p.type] = p.value; });
-    return o;
-  }
-  function ymd(o) { return o.year + '-' + o.month + '-' + o.day; }
-  function dayNumber(s) { return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY); }
-  function currentWin(hour, minute) { return Math.floor(((hour * 60) + (minute || 0)) / (WIN_HOURS * 60)); }
-  function arNum(n) { try { return new Intl.NumberFormat('ar-EG').format(n); } catch (e) { return String(n); } }
-  function arabicDate(d) {
-    try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
-    catch (e) { return ymd(cairoParts()); }
-  }
-
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { slots: {} }; } catch (e) { return { slots: {} }; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -171,9 +151,9 @@
       var row = document.createElement('div'); row.className = 'factRow';
       var b = document.createElement('span'); b.className = 'badge topic';
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
-      var p = document.createElement('p'); p.className = 'factText'; p.textContent = bx(f.t);
+      var p = document.createElement('p'); p.className = 'factText'; tx(p, f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
-      s.textContent = bx(f.src ? 'Source: ' + f.src : '');
+      tx(s, f.src ? 'Source: ' + f.src : '');
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       box.appendChild(row);
     });
@@ -273,15 +253,15 @@
     if (p.mcq) markSeen(p.mcq.id);
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
-    $('mcqQ').textContent = bx(p.mcq.q);
-    $('mcqSrc').textContent = bx('المصدر: ' + (p.mcq.src || ''));
+    tx($('mcqQ'), p.mcq.q);
+    tx($('mcqSrc'), 'المصدر: ' + (p.mcq.src || ''));
     var opts = $('mcqOpts');
     opts.innerHTML = '';
     p.mcq.o.forEach(function (text, i) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'opt';
       var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-      var s = document.createElement('span'); s.textContent = bx(text);
+      var s = document.createElement('span'); tx(s, text);
       b.appendChild(k); b.appendChild(s);
       b.addEventListener('click', function () { answerDaily(p, i); });
       opts.appendChild(b);
@@ -293,8 +273,8 @@
 
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
-    $('tfQ').textContent = bx(p.tf.q);
-    $('tfSrc').textContent = bx('المصدر: ' + (p.tf.src || ''));
+    tx($('tfQ'), p.tf.q);
+    tx($('tfSrc'), 'المصدر: ' + (p.tf.src || ''));
     var topts = $('tfOpts');
     topts.innerHTML = '';
     ['صح', 'غلط'].forEach(function (txt, i) {
@@ -323,14 +303,14 @@
       vv.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
       vv.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
       var hh = document.createElement('h3'); hh.textContent = 'ليه؟';
-      var pq = document.createElement('p'); pq.textContent = bx(p.tf.r);
+      var pq = document.createElement('p'); tx(pq, p.tf.r);
       $('tfAns').appendChild(vv); $('tfAns').appendChild(hh); $('tfAns').appendChild(pq);
     }
 
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
-    $('esQ').textContent = bx(p.essay.q);
-    $('esSrc').textContent = bx('المصدر: ' + (p.essay.src || ''));
+    tx($('esQ'), p.essay.q);
+    tx($('esSrc'), 'المصدر: ' + (p.essay.src || ''));
     var w = $('esWrite');
     w.value = rec.written || '';
     w.disabled = false;
@@ -371,7 +351,7 @@
     else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
     if (v.textContent) box.appendChild(v);
     var h = document.createElement('h3'); h.textContent = 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a];
-    var p1 = document.createElement('p'); p1.textContent = bx(q.r);
+    var p1 = document.createElement('p'); tx(p1, q.r);
     box.appendChild(h); box.appendChild(p1);
   }
 
@@ -432,7 +412,7 @@
         r.ticks[i] = cb.checked;
         putRec(key, r);
       });
-      var sp = document.createElement('span'); sp.textContent = bx(line);
+      var sp = document.createElement('span'); tx(sp, line);
       lab.appendChild(cb); lab.appendChild(sp);
       box.appendChild(lab);
     });
@@ -590,8 +570,8 @@
     badge($('pTopic'), it.topic, 'topic');
     badge($('pDiff'), it.d, 'diff');
     $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
-    $('pQ').textContent = bx(it.q);
-    $('pSrc').textContent = bx('المصدر: ' + (it.src || ''));
+    tx($('pQ'), it.q);
+    tx($('pSrc'), 'المصدر: ' + (it.src || ''));
     $('pWrite').hidden = !isEssay;
     $('pWriteRow').hidden = !isEssay;
     $('pWrite').value = '';
@@ -619,7 +599,7 @@
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'opt';
         var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-        var s = document.createElement('span'); s.textContent = bx(text);
+        var s = document.createElement('span'); tx(s, text);
         b.appendChild(k); b.appendChild(s);
         b.addEventListener('click', function () { answerPractice(i); });
         opts.appendChild(b);
@@ -644,7 +624,7 @@
     v.className = 'verdict ' + (i === correct ? 'ok' : 'no');
     v.textContent = (i === correct ? 'صح ✓' : 'الإجابة الصح: ' + (q.a ? 'صح' : 'غلط'));
     var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
-    var pp = document.createElement('p'); pp.textContent = bx(q.r);
+    var pp = document.createElement('p'); tx(pp, q.r);
     box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
     $('pNext').hidden = false;
     if (navigator.vibrate) navigator.vibrate(i === correct ? 12 : [10, 55, 10]);
@@ -772,7 +752,7 @@
       box.innerHTML = '';
       var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية';
       var ul = document.createElement('ul');
-      e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = bx(line); ul.appendChild(li); });
+      e.ans.forEach(function (line) { var li = document.createElement('li'); tx(li, line); ul.appendChild(li); });
       box.appendChild(h); box.appendChild(ul);
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
