@@ -164,8 +164,8 @@
   // consecutive slots and consecutive days never walk in step.
   // weights he asked for: MEP dominates, Firefighting and HVAC ahead of Plumbing,
   // the other three are occasional treats. A set of three never carries two treats.
-  var TOPIC_W = { HVAC: 34, Firefighting: 30, Plumbing: 20, 'Mechanical Power': 6, Revit: 5, Drafting: 5 };
-  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing', 'Mechanical Power', 'Revit', 'Drafting'];
+  var TOPIC_W = { HVAC: 34, Firefighting: 30, Plumbing: 20, 'Mechanical Power': 5 };
+  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing', 'Mechanical Power'];
   var MEP_TOPICS = ['HVAC', 'Firefighting', 'Plumbing'];
   var TOPIC_BAG = [], MEP_BAG = [];
   (function () {
@@ -615,7 +615,7 @@
   }
 
   /* ---------- practice ---------- */
-  var TOPICS = [['all', 'ALL'], ['HVAC', 'HVAC'], ['Plumbing', 'Plumbing'], ['Firefighting', 'Firefighting'], ['Revit', 'Revit'], ['Drafting', 'Drafting'], ['Mechanical Power', 'Mechanical Power']];
+  var TOPICS = [['all', 'ALL'], ['HVAC', 'HVAC'], ['Plumbing', 'Plumbing'], ['Firefighting', 'Firefighting'], ['Mechanical Power', 'Mechanical Power']];
 
   function renderFilters() {
     var box = $('pFilters');
