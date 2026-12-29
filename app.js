@@ -365,6 +365,7 @@
 
   function renderDaily() {
     $('menu').hidden = true;
+    if ($('topics')) $('topics').hidden = true;
     $('practice').hidden = true;
     $('practiceBtn').hidden = factsScreen;
     if ($('slots')) $('slots').hidden = false;
