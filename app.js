@@ -219,7 +219,7 @@
   function openFactSheet(f) {
     var sh = $('factSheet');
     if (!sh) return;
-    $('sheetTitle').textContent = f.topic + ' — ' + f.id.replace(/^F-/, '');
+    $('sheetTitle').textContent = f.id.replace(/^F-/, '');
     var body = $('sheetBody');
     body.innerHTML = '';
     var q = document.createElement('p'); q.className = 'sheetFact'; rich(q, f.t); body.appendChild(q);
