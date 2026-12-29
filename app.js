@@ -3,12 +3,18 @@
   var DAY = 86400000;
   var TZ = 'Africa/Cairo';
   var KEY = 'mep-daily-v4';
-  var SLOTS = [
-    { h: 0,  label: '١٢ بالليل', short: '00:00' },
-    { h: 6,  label: '٦ الصبح',   short: '06:00' },
-    { h: 14, label: '٢ الظهر',   short: '14:00' },
-    { h: 21, label: '٩ بالليل',  short: '21:00' }
-  ];
+  var WIN_HOURS = 2;                 // one window every two hours
+  var WINS_PER_DAY = 24 / WIN_HOURS; // 12
+  var NOTIFY_HOURS = [0, 2, 4, 12, 14, 16, 18, 20, 22]; // quiet 05:00-12:00
+  function winLabel(h) {
+    var names = ['١٢ بالليل','٢ بالليل','٤ الصبح','٦ الصبح','٨ الصبح','١٠ الصبح',
+                 '١٢ الظهر','٢ الظهر','٤ العصر','٦ المغرب','٨ بالليل','١٠ بالليل'];
+    return names[((h % 24) + 24) % 24 / WIN_HOURS];
+  }
+  function winRange(w) {
+    var h = w * WIN_HOURS;
+    return winLabel(h) + ' – ' + winLabel(h + WIN_HOURS);
+  }
   var KEYS = ['أ', 'ب', 'ج', 'د'];
 
   // Deterministic option order per question: same order every session,
@@ -37,6 +43,17 @@
     return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src };
   }
   var $ = function (id) { return document.getElementById(id); };
+  // Mixed Arabic/Latin lines reorder under the bidi algorithm: "68°C" comes out
+  // "C°68" and a lone Latin word jumps to the wrong end. Isolating every ASCII
+  // run keeps numbers, units and English terms in the order they were written.
+  var BIDI = /[\u0000-\u007F\u00B0\u00B5\u2013\u2014\u2018\u2019\u201C\u201D]+/g;
+  function bx(t) {
+    if (t === null || t === undefined) return '';
+    return String(t).replace(BIDI, function (m) {
+      if (!/[A-Za-z0-9]/.test(m)) return m;
+      return '\u2068' + m + '\u2069';
+    });
+  }
 
   function cairoParts(d) {
     var f = new Intl.DateTimeFormat('en-GB', {
@@ -49,7 +66,7 @@
   }
   function ymd(o) { return o.year + '-' + o.month + '-' + o.day; }
   function dayNumber(s) { return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY); }
-  function currentSlot(hour) { var s = 0; for (var i = 0; i < SLOTS.length; i++) if (hour >= SLOTS[i].h) s = i; return s; }
+  function currentWin(hour, minute) { return Math.floor(((hour * 60) + (minute || 0)) / (WIN_HOURS * 60)); }
   function arNum(n) { try { return new Intl.NumberFormat('ar-EG').format(n); } catch (e) { return String(n); } }
   function arabicDate(d) {
     try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
@@ -62,10 +79,10 @@
   var state = load();
   var now = cairoParts();
   var today = ymd(now);
-  var slotNow = currentSlot(parseInt(now.hour, 10) % 24);
+  var winNow = currentWin(parseInt(now.hour, 10) % 24, parseInt(now.minute, 10) % 60);
   var day = dayNumber(today);
   var bank = null;
-  var view = slotNow;
+  var view = winNow;
   var practice = { topic: 'all', kind: 'all', current: null, currentKind: 'mcq', answered: false };
   var MENU = [
     ['today', 'النهاردة', '3 CARDS'],
@@ -75,7 +92,7 @@
     ['all', 'تمرين حر', 'MIXED']
   ];
 
-  function seqOf(s) { return day * SLOTS.length + s; }
+  function seqOf(w) { return day * WINS_PER_DAY + w; }
   // Never trust a count from a data file: the array length is the only truth.
   // An index that lands on nothing walks forward to the next real item instead of
   // falling back to a constant, so a short file can never pin one question forever.
@@ -108,7 +125,7 @@
   var TOPIC_ORDER = ['HVAC', 'Plumbing', 'Firefighting', 'Revit', 'Drafting', 'Mechanical Power'];
   function dailyMcq(seq, s) {
     if (!bank.mcq.length) return null;
-    var t = TOPIC_ORDER[(day + s) % TOPIC_ORDER.length];
+    var t = TOPIC_ORDER[(day * WINS_PER_DAY + s) % TOPIC_ORDER.length];
     var list = bank.mcq.filter(function (q) { return q.topic === t; });
     if (!list.length) list = bank.mcq;
     var n = mix32('m' + seq) % list.length, q = list[n], guard = 0;
@@ -126,12 +143,13 @@
   }
   var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077, Plumbing: 6271 };
   var FACT_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
-  function factsForDay(dayNo) {
+  function factsForWindow(winNo) {
     var out = [], all = (bank && bank.facts) || [];
+    var seed = day * WINS_PER_DAY + winNo;
     FACT_ORDER.forEach(function (t, i) {
       var list = all.filter(function (f) { return f.topic === t; });
       if (!list.length) return;
-      out.push(list[(dayNo * FACT_STRIDE[t] + i * 13) % list.length]);
+      out.push(list[(seed * FACT_STRIDE[t] + i * 13) % list.length]);
     });
     return out;
   }
@@ -140,7 +158,7 @@
     if (!card) return;
     var todayKey = ymd(cairoParts()), dismissed = false;
     try { dismissed = localStorage.getItem('mep-facts-day') === todayKey; } catch (e) {}
-    var list = factsForDay(day);
+    var list = factsForWindow(view);
     if (dismissed) card.setAttribute('data-off', '1'); else card.removeAttribute('data-off');
     if (dismissed || !list.length) { card.hidden = true; return; }
     card.hidden = (typeof stepNow === 'number' && stepNow > 0);
@@ -150,9 +168,9 @@
       var row = document.createElement('div'); row.className = 'factRow';
       var b = document.createElement('span'); b.className = 'badge topic';
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
-      var p = document.createElement('p'); p.className = 'factText'; p.textContent = f.t;
+      var p = document.createElement('p'); p.className = 'factText'; p.textContent = bx(f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
-      s.textContent = f.src ? 'Source: ' + f.src : '';
+      s.textContent = bx(f.src ? 'Source: ' + f.src : '');
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       box.appendChild(row);
     });
@@ -163,7 +181,7 @@
   function streak() {
     var n = 0, d = day;
     var has = function (dn) {
-      for (var s = 0; s < SLOTS.length; s++) if (state.slots[String(dn * SLOTS.length + s)]) return true;
+      for (var s = 0; s < WINS_PER_DAY; s++) if (state.slots[String(dn * WINS_PER_DAY + s)]) return true;
       return false;
     };
     if (!has(d)) d -= 1;
@@ -193,23 +211,7 @@
     renderSlots();
   }
 
-  function renderSlots() {
-    var box = $('slots');
-    box.innerHTML = '';
-    SLOTS.forEach(function (sl, i) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'slot';
-      var rec = recOf(String(seqOf(i)));
-      if (i === view) b.className += ' on';
-      else if (rec.done) b.className += ' done';
-      var b1 = document.createElement('b'); b1.textContent = sl.short;
-      var b2 = document.createElement('small'); b2.textContent = sl.label;
-      b.appendChild(b1); b.appendChild(b2);
-      b.addEventListener('click', function () { view = i; renderDaily(); });
-      box.appendChild(b);
-    });
-  }
+  function renderSlots() { /* the day is no longer divided into fixed slots */ }
 
   function badge(el, text, cls) {
     el.textContent = text;
@@ -252,26 +254,27 @@
     $('menu').hidden = true;
     $('practice').hidden = true;
     $('practiceBtn').hidden = false;
-    $('slots').hidden = false;
+    if ($('slots')) $('slots').hidden = false;
     $('slotNote').hidden = false;
+    view = winNow;
     var p = pairFor(view);
     var rec = recOf(String(p.seq));
     $('doneCard').hidden = true;
     renderFacts();
-    $('slotNote').textContent = 'الساعة ' + SLOTS[view].label + (view === slotNow ? ' — الدورة الحالية' : ' — دورة سابقة');
+    $('slotNote').textContent = winRange(view) + ' — دورة كل ساعتين';
 
     if (p.mcq) markSeen(p.mcq.id);
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
-    $('mcqQ').textContent = p.mcq.q;
-    $('mcqSrc').textContent = 'المصدر: ' + (p.mcq.src || '');
+    $('mcqQ').textContent = bx(p.mcq.q);
+    $('mcqSrc').textContent = bx('المصدر: ' + (p.mcq.src || ''));
     var opts = $('mcqOpts');
     opts.innerHTML = '';
     p.mcq.o.forEach(function (text, i) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'opt';
       var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-      var s = document.createElement('span'); s.textContent = text;
+      var s = document.createElement('span'); s.textContent = bx(text);
       b.appendChild(k); b.appendChild(s);
       b.addEventListener('click', function () { answerDaily(p, i); });
       opts.appendChild(b);
@@ -283,8 +286,8 @@
 
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
-    $('tfQ').textContent = p.tf.q;
-    $('tfSrc').textContent = 'المصدر: ' + (p.tf.src || '');
+    $('tfQ').textContent = bx(p.tf.q);
+    $('tfSrc').textContent = bx('المصدر: ' + (p.tf.src || ''));
     var topts = $('tfOpts');
     topts.innerHTML = '';
     ['صح', 'غلط'].forEach(function (txt, i) {
@@ -313,14 +316,14 @@
       vv.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
       vv.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
       var hh = document.createElement('h3'); hh.textContent = 'ليه؟';
-      var pq = document.createElement('p'); pq.textContent = p.tf.r;
+      var pq = document.createElement('p'); pq.textContent = bx(p.tf.r);
       $('tfAns').appendChild(vv); $('tfAns').appendChild(hh); $('tfAns').appendChild(pq);
     }
 
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
-    $('esQ').textContent = p.essay.q;
-    $('esSrc').textContent = 'المصدر: ' + (p.essay.src || '');
+    $('esQ').textContent = bx(p.essay.q);
+    $('esSrc').textContent = bx('المصدر: ' + (p.essay.src || ''));
     var w = $('esWrite');
     w.value = rec.written || '';
     w.disabled = false;
@@ -361,7 +364,7 @@
     else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
     if (v.textContent) box.appendChild(v);
     var h = document.createElement('h3'); h.textContent = 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a];
-    var p1 = document.createElement('p'); p1.textContent = q.r;
+    var p1 = document.createElement('p'); p1.textContent = bx(q.r);
     box.appendChild(h); box.appendChild(p1);
   }
 
@@ -422,7 +425,7 @@
         r.ticks[i] = cb.checked;
         putRec(key, r);
       });
-      var sp = document.createElement('span'); sp.textContent = line;
+      var sp = document.createElement('span'); sp.textContent = bx(line);
       lab.appendChild(cb); lab.appendChild(sp);
       box.appendChild(lab);
     });
@@ -464,7 +467,8 @@
     rec.done = true; putRec(key, rec);
     showStep(3);
     var t = totals();
-    $('doneMsg').textContent = t.done ? 'إجابات MCQ صح: ' + arNum(t.right) + ' من ' + arNum(t.done) + '.' : '';
+    var nx = (winNow + 1) % WINS_PER_DAY;
+    $('doneMsg').textContent = 'الدورة الجديدة الساعة ' + winLabel(nx * WIN_HOURS) + '.';
     renderTop();
   }
 
@@ -548,7 +552,7 @@
     if ($('factsCard')) $('factsCard').hidden = true;
     $('practice').hidden = false;
     $('practiceBtn').hidden = true;
-    $('slots').hidden = true;
+    if ($('slots')) $('slots').hidden = true;
     $('slotNote').hidden = true;
     $('mcqCard').hidden = true;
     $('tfCard').hidden = true;
@@ -565,8 +569,8 @@
     badge($('pTopic'), it.topic, 'topic');
     badge($('pDiff'), it.d, 'diff');
     $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
-    $('pQ').textContent = it.q;
-    $('pSrc').textContent = 'المصدر: ' + (it.src || '');
+    $('pQ').textContent = bx(it.q);
+    $('pSrc').textContent = bx('المصدر: ' + (it.src || ''));
     $('pWrite').hidden = !isEssay;
     $('pWriteRow').hidden = !isEssay;
     $('pWrite').value = '';
@@ -594,7 +598,7 @@
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'opt';
         var k = document.createElement('span'); k.className = 'k'; k.textContent = KEYS[i];
-        var s = document.createElement('span'); s.textContent = text;
+        var s = document.createElement('span'); s.textContent = bx(text);
         b.appendChild(k); b.appendChild(s);
         b.addEventListener('click', function () { answerPractice(i); });
         opts.appendChild(b);
@@ -619,7 +623,7 @@
     v.className = 'verdict ' + (i === correct ? 'ok' : 'no');
     v.textContent = (i === correct ? 'صح ✓' : 'الإجابة الصح: ' + (q.a ? 'صح' : 'غلط'));
     var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
-    var pp = document.createElement('p'); pp.textContent = q.r;
+    var pp = document.createElement('p'); pp.textContent = bx(q.r);
     box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
     $('pNext').hidden = false;
     if (navigator.vibrate) navigator.vibrate(i === correct ? 12 : [10, 55, 10]);
@@ -661,18 +665,19 @@
   }
   function nextSlotAt(now) {
     var parts = cairoParts(now), h = parseInt(parts.hour, 10), m = parseInt(parts.minute, 10);
-    var mins = h * 60 + m, best = null;
-    for (var i = 0; i < SLOTS.length; i++) {
-      var at = SLOTS[i].h * 60;
-      if (at > mins + 1) { best = { slot: i, mins: at - mins }; break; }
+    var mins = h * 60 + m;
+    for (var i = 0; i < NOTIFY_HOURS.length; i++) {
+      var at = NOTIFY_HOURS[i] * 60;
+      if (at > mins + 1) return { slot: at / 120, mins: at - mins };
     }
-    if (!best) best = { slot: 0, mins: 24 * 60 - mins };
-    return best;
+    return { slot: 0, mins: 24 * 60 - mins };
   }
   function fireReminder(slot) {
     if (notifyState() !== 'granted') return;
+    var rec = recOf(String(seqOf(slot)));
+    if (rec && rec.done) return;
     navigator.serviceWorker.ready.then(function (reg) {
-      reg.showNotification('MEP Daily — ' + SLOTS[slot].label, {
+      reg.showNotification('MEP Daily — ' + winRange(slot), {
         body: 'سؤال اختيار، سؤال صح/غلط، وسؤال مقالي مستنيينك',
         tag: 'mep-slot-' + slot,
         icon: 'icon-192-v2.png',
@@ -734,7 +739,7 @@
       $('menu').hidden = false;
       if ($('factsCard')) $('factsCard').hidden = true;
       $('mcqCard').hidden = true; $('tfCard').hidden = true; $('essayCard').hidden = true; $('doneCard').hidden = true;
-      $('practice').hidden = true; $('practiceBtn').hidden = true; $('slots').hidden = true; $('slotNote').hidden = true;
+      $('practice').hidden = true; $('practiceBtn').hidden = true; if ($('slots')) $('slots').hidden = true; $('slotNote').hidden = true;
       renderMenu();
     });
     $('tfNext').addEventListener('click', function () { goStep(2); });
@@ -747,11 +752,21 @@
       box.innerHTML = '';
       var h = document.createElement('h3'); h.textContent = 'الإجابة النموذجية';
       var ul = document.createElement('ul');
-      e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = line; ul.appendChild(li); });
+      e.ans.forEach(function (line) { var li = document.createElement('li'); li.textContent = bx(line); ul.appendChild(li); });
       box.appendChild(h); box.appendChild(ul);
       $('pReveal').hidden = true;
       $('pNext').hidden = false;
     });
+    setInterval(function () {
+      var parts = cairoParts();
+      var w = currentWin(parseInt(parts.hour, 10) % 24, parseInt(parts.minute, 10) % 60);
+      var d = dayNumber(ymd(parts));
+      if (w !== winNow || d !== day) {
+        day = d; winNow = w; view = w;
+        renderDaily();
+        if (notifyState() === 'granted') scheduleReminder();
+      }
+    }, 60000);
     var nb = $('notifyBtn');
     if (nb) nb.addEventListener('click', askNotify);
     paintNotifyBtn();
