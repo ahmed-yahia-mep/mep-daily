@@ -129,7 +129,8 @@
     ['mcq', 'أسئلة اختيار', 'MCQ'],
     ['tf', 'صح / غلط', 'TRUE / FALSE'],
     ['essay', 'أسئلة مقالية', 'ESSAY'],
-    ['all', 'تمرين حر', 'MIXED']
+    ['all', 'تمرين حر', 'MIXED'],
+    ['topics', 'المواضيع', 'CHOOSE TOPIC']
   ];
 
   function seqOf(w) { return w; }   // the set number is the record key
@@ -164,29 +165,20 @@
   // consecutive slots and consecutive days never walk in step.
   // weights he asked for: MEP dominates, Firefighting and HVAC ahead of Plumbing,
   // the other three are occasional treats. A set of three never carries two treats.
-  var TOPIC_W = { HVAC: 34, Firefighting: 30, Plumbing: 20, 'Mechanical Power': 5 };
-  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing', 'Mechanical Power'];
-  var MEP_TOPICS = ['HVAC', 'Firefighting', 'Plumbing'];
-  var TOPIC_BAG = [], MEP_BAG = [];
+  // the daily run is MEP only: HVAC ahead of Firefighting ahead of Plumbing.
+  // Everything else (Mechanical Power, Revit, Drafting) is reached from the topic picker.
+  var TOPIC_W = { HVAC: 40, Firefighting: 34, Plumbing: 26 };
+  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
+  var TOPIC_BAG = [];
   (function () {
     for (var i = 0; i < TOPIC_ORDER.length; i++) {
-      var t = TOPIC_ORDER[i], n = TOPIC_W[t] || 0;
-      for (var k = 0; k < n; k++) { TOPIC_BAG.push(t); if (MEP_TOPICS.indexOf(t) !== -1) MEP_BAG.push(t); }
+      var t = TOPIC_ORDER[i];
+      for (var k = 0; k < (TOPIC_W[t] || 0); k++) TOPIC_BAG.push(t);
     }
   })();
   function topicFor(seq) {
-    var setIdx = Math.floor(seq / 3), pos = ((seq % 3) + 3) % 3;
-    function draw(bag, k) {
-      var x = (((setIdx * 3 + k) * 0.6180339887498949) % 1 + 1) % 1;
-      return bag[Math.floor(x * bag.length) % bag.length];
-    }
-    var t = draw(TOPIC_BAG, pos);
-    if (pos > 0 && MEP_TOPICS.indexOf(t) === -1) {
-      var prevNonMep = 0;
-      for (var i = 0; i < pos; i++) if (MEP_TOPICS.indexOf(draw(TOPIC_BAG, i)) === -1) prevNonMep++;
-      if (prevNonMep) t = draw(MEP_BAG, pos + 7);
-    }
-    return t;
+    var x = (((seq * 0.6180339887498949) % 1) + 1) % 1;
+    return TOPIC_BAG[Math.floor(x * TOPIC_BAG.length) % TOPIC_BAG.length];
   }
   function dailyMcq(seq, s) {
     if (!bank.mcq.length) return null;
@@ -648,6 +640,41 @@
     var fresh = out.filter(function (x) { return used.indexOf(x.item.id) === -1; });
     return fresh.length >= 8 ? fresh : out;
   }
+  var PICKER = [
+    ['HVAC', 'HVAC'], ['Firefighting', 'فاير'], ['Plumbing', 'بلامنج'],
+    ['Mechanical Power', 'ميكانيكا باور'], ['Revit', 'ريفيت'], ['Drafting', 'اوتوكاد']
+  ];
+  function topicCount(t) {
+    return (bank.mcq || []).filter(function (q) { return q.topic === t; }).length +
+           (bank.tf || []).filter(function (q) { return q.topic === t; }).length +
+           (bank.essay || []).filter(function (q) { return q.topic === t; }).length;
+  }
+  function showTopics() {
+    var box = $('topicList');
+    if (!box) return;
+    box.innerHTML = '';
+    PICKER.forEach(function (p) {
+      var n = topicCount(p[0]);
+      if (!n) return;                      // an empty topic is hidden, never shown blank
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'menuItem';
+      var t = document.createElement('b'); t.textContent = p[1];
+      var s2 = document.createElement('span'); s2.textContent = arNum(n) + ' سؤال';
+      b.appendChild(t); b.appendChild(s2);
+      b.addEventListener('click', function () {
+        practice.kind = 'all'; practice.topic = p[0]; practice.current = null;
+        nextPractice();
+      });
+      box.appendChild(b);
+    });
+    if ($('factsCard')) $('factsCard').hidden = true;
+    ['mcqCard', 'tfCard', 'essayCard', 'doneCard'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
+    if ($('practice')) $('practice').hidden = true;
+    if ($('practiceBtn')) $('practiceBtn').hidden = true;
+    if ($('menu')) $('menu').hidden = true;
+    $('topics').hidden = false;
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
   function renderMenu() {
     var box = $('menuList');
     box.innerHTML = '';
@@ -659,6 +686,7 @@
       b.appendChild(t); b.appendChild(s2);
       b.addEventListener('click', function () {
         if (m[0] === 'today') { renderDaily(); window.scrollTo(0, 0); return; }
+        if (m[0] === 'topics') { showTopics(); return; }
         practice.kind = m[0]; practice.topic = 'all'; practice.current = null;
         nextPractice();
       });
@@ -861,6 +889,7 @@
       $('esDone').hidden = false;
     });
     $('esDone').addEventListener('click', finishDaily);
+    if ($('topicsBack')) $('topicsBack').addEventListener('click', function () { renderDaily(); window.scrollTo(0, 0); });
     $('factsClose').addEventListener('click', dismissFacts);
     if ($('againBtn')) $('againBtn').addEventListener('click', function () {
       state.set = state.set + 1; save();
