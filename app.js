@@ -183,6 +183,30 @@
     });
     return out;
   }
+  var sheetOpen = false;
+  function openFactSheet(f) {
+    var sh = $('factSheet');
+    if (!sh) return;
+    $('sheetTitle').textContent = f.topic + ' — ' + f.id.replace(/^F-/, '');
+    var body = $('sheetBody');
+    body.innerHTML = '';
+    var q = document.createElement('p'); q.className = 'sheetFact'; rich(q, f.t); body.appendChild(q);
+    var x = document.createElement('p'); x.className = 'sheetX'; rich(x, f.x); body.appendChild(x);
+    $('factsCard').hidden = true;
+    sh.hidden = false;
+    body.scrollTop = 0;
+    sheetOpen = true;
+    try { history.pushState({ mepSheet: 1 }, ''); } catch (e) {}
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function closeFactSheet(fromPop) {
+    var sh = $('factSheet');
+    if (!sh || sh.hidden) return;
+    sh.hidden = true;
+    sheetOpen = false;
+    renderFacts();
+    if (!fromPop) { try { if (history.state && history.state.mepSheet) history.back(); } catch (e) {} }
+  }
   function renderFacts() {
     var card = $('factsCard');
     if (!card) return;
@@ -194,13 +218,20 @@
     var box = $('factsList');
     box.innerHTML = '';
     list.forEach(function (f) {
-      var row = document.createElement('div'); row.className = 'factRow';
+      var row = document.createElement('button'); row.type = 'button'; row.className = 'factRow';
       var b = document.createElement('span'); b.className = 'badge topic';
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
       var p = document.createElement('p'); p.className = 'factText'; rich(p, f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
       rich(s, f.src ? 'المصدر: ' + f.src : '');
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
+      if (f.x) {
+        var ex = document.createElement('span'); ex.className = 'explain'; ex.textContent = 'اشرحلي';
+        row.appendChild(ex);
+        row.addEventListener('click', function () { openFactSheet(f); });
+      } else {
+        row.disabled = true; row.style.cursor = 'default';
+      }
       box.appendChild(row);
     });
   }
@@ -802,6 +833,8 @@
       if (e.persisted) { renderDaily(); window.scrollTo(0, 0); }
     });
     window.__mepRich = rich;
+    $('sheetBack').addEventListener('click', function () { closeFactSheet(false); });
+    window.addEventListener('popstate', function () { if (sheetOpen) closeFactSheet(true); });
     advanceOnOpen();
     state.facts = state.facts + 1; save();
     if (!((bank.facts || []).length)) refetchFacts(10);
