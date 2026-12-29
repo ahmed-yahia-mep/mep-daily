@@ -626,7 +626,12 @@
 
   function renderFilters() {
     var box = $('pFilters');
+    if (!box) return;
     box.innerHTML = '';
+    box.hidden = true;               // the picker owns topic choice now
+    if ($('pBack')) $('pBack').hidden = true;
+    if ($('toTopics')) $('toTopics').hidden = false;
+    return;
     TOPICS.forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -680,6 +685,7 @@
     var an = document.createElement('span'); an.className = 'cnt'; an.textContent = arNum(total);
     all.appendChild(an);
     all.addEventListener('click', function () {
+      $('topics').hidden = true;
       practice.kind = 'all'; practice.topic = 'all'; practice.current = null; nextPractice();
     });
     box.appendChild(all);
@@ -693,6 +699,7 @@
       var s2 = document.createElement('span'); s2.className = 'cnt'; s2.textContent = arNum(n);
       b.appendChild(s2);
       b.addEventListener('click', function () {
+        $('topics').hidden = true;
         practice.kind = 'all'; practice.topic = p[0]; practice.current = null;
         nextPractice();
       });
@@ -742,6 +749,7 @@
 
   function renderPractice() {
     $('menu').hidden = true;
+    if ($('topics')) $('topics').hidden = true;
     if ($('factsCard')) $('factsCard').hidden = true;
     $('practice').hidden = false;
     $('practiceBtn').hidden = true;
@@ -921,6 +929,7 @@
     });
     $('esDone').addEventListener('click', finishDaily);
     if ($('topicsBack')) $('topicsBack').addEventListener('click', function () { renderDaily(); window.scrollTo(0, 0); });
+    if ($('toTopics')) $('toTopics').addEventListener('click', function () { showTopics(); });
     $('factsClose').addEventListener('click', dismissFacts);
     if ($('againBtn')) $('againBtn').addEventListener('click', function () {
       state.set = state.set + 1; save();
