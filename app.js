@@ -209,6 +209,8 @@
   function dismissFacts() {
     factsScreen = false;
     applyFactsScreen();
+    showStep(typeof stepNow === 'number' ? stepNow : 0);
+    try { window.scrollTo(0, 0); } catch (e) {}
   }
   function openFactSheet(f) {
     var sh = $('factSheet');
