@@ -53,6 +53,23 @@
     el.textContent = (t === null || t === undefined) ? '' : String(t);
     el.setAttribute('dir', 'auto');
   }
+  function cairoParts(d) {
+    var f = new Intl.DateTimeFormat('en-GB', {
+      timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    });
+    var o = {};
+    f.formatToParts(d || new Date()).forEach(function (p) { o[p.type] = p.value; });
+    return o;
+  }
+  function ymd(o) { return o.year + '-' + o.month + '-' + o.day; }
+  function dayNumber(s) { return Math.floor(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY); }
+  function currentWin(hour, minute) { return Math.floor(((hour * 60) + (minute || 0)) / (WIN_HOURS * 60)); }
+  function arNum(n) { try { return new Intl.NumberFormat('ar-EG').format(n); } catch (e) { return String(n); } }
+  function arabicDate(d) {
+    try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
+    catch (e) { return ymd(cairoParts()); }
+  }
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { slots: {} }; } catch (e) { return { slots: {} }; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
