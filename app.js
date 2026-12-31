@@ -1021,8 +1021,21 @@
       }).catch(function () { refetchFacts(n - 1); });
     }, 1200);
   }
+  // the bank is split into one file per source so a publish never has to rewrite one big file
+  function loadBank() {
+    return getJSON('bank-parts.json').then(function (m) {
+      var parts = (m && m.parts) || [];
+      if (!parts.length) throw new Error('no parts');
+      return Promise.all(parts.map(function (p) { return getJSON(p); }))
+        .then(function (list) {
+          var all = [];
+          list.forEach(function (d) { (d && d.items || []).forEach(function (q) { all.push(q); }); });
+          return { items: all };
+        });
+    }).catch(function () { return getJSON('bank.json'); });
+  }
   Promise.all([
-    getJSON('bank.json'),
+    loadBank(),
     getJSON('mcq-r.json').catch(function () { return { r: {} }; }),
     getJSON('essay.json').catch(function () { return { items: [] }; }),
     getJSON('tf.json').catch(function () { return { items: [] }; }),
