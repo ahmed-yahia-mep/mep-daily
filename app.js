@@ -181,8 +181,8 @@
   // the other three are occasional treats. A set of three never carries two treats.
   // the daily run is MEP only: HVAC ahead of Firefighting ahead of Plumbing.
   // Everything else (Mechanical Power, Revit, Drafting) is reached from the topic picker.
-  var TOPIC_W = { HVAC: 40, Firefighting: 34, Plumbing: 26 };
-  var TOPIC_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
+  var TOPIC_W = { HVAC: 40, Firefighting: 34 };
+  var TOPIC_ORDER = ['HVAC', 'Firefighting'];
   var TOPIC_BAG = [];
   (function () {
     for (var i = 0; i < TOPIC_ORDER.length; i++) {
@@ -213,8 +213,8 @@
       essay: pick(bank.essay, seq, 6271)
     };
   }
-  var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077, Plumbing: 6271 };
-  var FACT_ORDER = ['HVAC', 'Firefighting', 'Plumbing'];
+  var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077 };
+  var FACT_ORDER = ['HVAC', 'Firefighting'];
   function factsForCursor(cursor) {
     var out = [], all = (bank && bank.facts) || [];
     FACT_ORDER.forEach(function (t, i) {
@@ -222,6 +222,12 @@
       if (!list.length) return;
       out.push(list[(cursor * FACT_STRIDE[t] + i * 13) % list.length]);
     });
+    // three facts on every open even when a topic is thin: fill from the whole pool
+    var guard = 0;
+    while (out.length < 3 && all.length && guard++ < 12) {
+      var f = all[(cursor * 31 + out.length * 17 + guard) % all.length];
+      if (out.indexOf(f) === -1) out.push(f);
+    }
     return out;
   }
   var sheetOpen = false;
@@ -661,8 +667,7 @@
     return fresh.length >= 8 ? fresh : out;
   }
   var PICKER = [
-    ['HVAC', 'HVAC'], ['Firefighting', 'فاير'], ['Plumbing', 'بلامنج'],
-    ['Mechanical Power', 'ميكانيكا باور'], ['Revit', 'ريفيت'], ['Drafting', 'اوتوكاد']
+    ['HVAC', 'HVAC'], ['Firefighting', 'فاير']
   ];
   function topicCount(t) {
     return (bank.mcq || []).filter(function (q) { return q.topic === t; }).length +
@@ -705,6 +710,10 @@
       });
       box.appendChild(b);
     });
+    var note = document.createElement('p');
+    note.className = 'srcNote';
+    note.textContent = 'السباكة والريفيت والرسم وميكانيكا باور: أسئلتهم هترجع لما تبعت ملفاتهم — كل سؤال هنا من ملفاتك بالصفحة.';
+    box.appendChild(note);
     if ($('factsCard')) $('factsCard').hidden = true;
     ['mcqCard', 'tfCard', 'essayCard', 'doneCard'].forEach(function (id) { if ($(id)) $(id).hidden = true; });
     if ($('practice')) $('practice').hidden = true;
