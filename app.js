@@ -138,6 +138,9 @@
   var bank = null;
   var view = winNow;
   var practice = { topic: 'all', kind: 'all', current: null, currentKind: 'mcq', answered: false };
+  // The card on screen and the answer it reveals are the same object, pinned at
+  // render time: the pool can reload or the day roll over and they stay in step.
+  var currentEssay = null, currentEssayKey = null;
   var MENU = [
     ['today', 'النهاردة', '3 CARDS'],
     ['mcq', 'أسئلة اختيار', 'MCQ'],
@@ -529,6 +532,8 @@
       $('tfAns').appendChild(vv); $('tfAns').appendChild(hh); $('tfAns').appendChild(pq);
     }
 
+    currentEssay = p.essay;
+    currentEssayKey = String(p.seq);
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
     rich($('esQ'), p.essay.q);
@@ -1007,8 +1012,9 @@
       $('pReveal').classList.remove('off');
     });
     $('esReveal').addEventListener('click', function () {
-      var e = pairFor(view).essay;
-      renderEssayAnswer($('esAns'), e, String(seqOf(view)), true);
+      var e = currentEssay;
+      if (!e) { e = pairFor(view).essay; currentEssay = e; currentEssayKey = String(seqOf(view)); }
+      renderEssayAnswer($('esAns'), e, currentEssayKey || String(seqOf(view)), true);
       $('esReveal').hidden = true;
       $('esDone').hidden = false;
     });
