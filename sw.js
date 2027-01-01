@@ -2,7 +2,7 @@
    Page + app code: network-first (a stale UI must never survive an update).
    Fonts + icons: cache-first (they never change).
    Offline: falls back to the last cached copy. */
-var CACHE = 'mep-daily-v106';
+var CACHE = 'mep-daily-v107';
 var PAGE = ['./', './index.html', './app.js', './styles.css', './manifest.webmanifest', './bank-parts.json', './hv41.json', './hv42.json', './hv43.json', './hv44.json', './hv45.json', './hv46.json', './fire01.json', './fire02.json', './fire03.json', './fire04.json', './fire05.json', './essay.json', './tf.json', './facts.json', './meta.json'];
 var STATIC = ['./cairo-arabic.woff2', './cairo-latin.woff2', './icon-192-v2.png', './icon-512-v2.png', './icon-maskable-512-v2.png', './apple-touch-icon.png', './favicon-32.png'];
 var TIMEOUT = 6000;
