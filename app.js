@@ -160,11 +160,28 @@
     }
     return null;
   }
-  function seen() { return (state.recent || []).slice(-60); }
+  // Full answer history, not a rolling window: a card is served again only when
+  // its whole topic pool has already been seen.
+  function seen() {
+    if (!state.seen) state.seen = (state.recent || []).slice();
+    return state.seen;
+  }
   function markSeen(id) {
     if (!id) return;
-    state.recent = seen().concat([id]).slice(-60);
+    var s = seen();
+    if (s.indexOf(id) === -1) s.push(id);
+    if (s.length > 8000) s.splice(0, s.length - 8000);
+    state.recent = s.slice(-60);
     save();
+  }
+  function unseenOf(arr) {
+    var used = seen();
+    return (arr || []).filter(function (x) { return x && used.indexOf(x.id) === -1; });
+  }
+  function pickUnseen(arr, seed, prime) {
+    if (!arr || !arr.length) return null;
+    var fresh = unseenOf(arr);
+    return pick(fresh.length ? fresh : arr, seed, prime);
   }
   function pickFresh(arr, seed, prime) {
     var q = pick(arr, seed, prime), guard = 0;
@@ -199,18 +216,29 @@
     var t = topicFor(seq);
     var list = bank.mcq.filter(function (q) { return q.topic === t; });
     if (!list.length) list = bank.mcq;
-    // the set number indexes the list directly: reopening an unfinished set
-    // always shows the same card, and the next set always moves on
-    var n = ((seq % list.length) + list.length) % list.length;
-    return list[n];
+    // unseen first: the set number walks the pool of cards he has not answered
+    // yet, and only falls back to the seen ones when that pool runs out
+    var fresh = unseenOf(list);
+    var pool = fresh.length ? fresh : list;
+    var n = ((seq % pool.length) + pool.length) % pool.length;
+    return pool[n];
   }
   function pairFor(s) {
     var seq = seqOf(s);
+    state.picks = state.picks || {};
+    var mcq = null;
+    if (state.picks[seq]) {
+      mcq = (bank.mcq || []).filter(function (q) { return q.id === state.picks[seq]; })[0] || null;
+    }
+    if (!mcq) {
+      mcq = dailyMcq(seq, s);
+      if (mcq) { state.picks[seq] = mcq.id; save(); }
+    }
     return {
       seq: seq,
-      mcq: present(dailyMcq(seq, s)),
-      tf: pick(bank.tf, seq, 5077),
-      essay: pick(bank.essay, seq, 6271)
+      mcq: present(mcq),
+      tf: pickUnseen(bank.tf, seq, 5077),
+      essay: pickUnseen(bank.essay, seq, 6271)
     };
   }
   var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077 };
@@ -220,7 +248,9 @@
     FACT_ORDER.forEach(function (t, i) {
       var list = all.filter(function (f) { return f.topic === t; });
       if (!list.length) return;
-      out.push(list[(cursor * FACT_STRIDE[t] + i * 13) % list.length]);
+      var fresh = unseenOf(list);
+      var pool = fresh.length ? fresh : list;
+      out.push(pool[(cursor * FACT_STRIDE[t] + i * 13) % pool.length]);
     });
     // three facts on every open even when a topic is thin: fill from the whole pool
     var guard = 0;
@@ -282,6 +312,10 @@
     // the facts panel belongs to the open, not to the day: dismissing hides it now only
     var list = factsForCursor(state.facts);
     if (!list.length) { card.hidden = true; if (!((bank && bank.facts) || []).length) refetchFacts(1); return; }
+    // the next open lands on the next three facts
+    state.facts = (state.facts || 0) + 1;
+    list.forEach(function (f) { if (f && f.id) markSeen(f.id); });
+    save();
     card.hidden = !factsScreen;
     var box = $('factsList');
     box.innerHTML = '';
