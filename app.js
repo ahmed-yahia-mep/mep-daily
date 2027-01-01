@@ -183,6 +183,42 @@
     var fresh = unseenOf(arr);
     return pick(fresh.length ? fresh : arr, seed, prime);
   }
+  // Repetition guard: no two cards from the same page of the same file in a row,
+  // and a different topic is preferred over the one just served.
+  function srcKey(it) {
+    if (!it || !it.src) return '';
+    return String(it.src).replace(/\s+/g, ' ').trim();
+  }
+  function recentCards() { return (state.lastCards || []).slice(-3); }
+  function noteCard(it) {
+    if (!it) return;
+    var s = (state.lastCards || []);
+    s.push({ id: it.id, src: srcKey(it), topic: it.topic });
+    state.lastCards = s.slice(-6);
+    save();
+  }
+  function blockedSrc(it, extraSrc) {
+    var k = srcKey(it);
+    if (!k) return false;
+    var last = recentCards();
+    for (var i = 0; i < last.length; i++) if (last[i].src === k) return true;
+    return (extraSrc || []).indexOf(k) !== -1;
+  }
+  function spreadPick(arr, seed, prime, extraSrc, extraTopic) {
+    var fresh = unseenOf(arr);
+    var base = fresh.length ? fresh : (arr || []).slice();
+    if (!base.length) return null;
+    var ok = base.filter(function (x) { return !blockedSrc(x, extraSrc); });
+    if (ok.length) base = ok;
+    var last = recentCards();
+    var prevTopic = last.length ? last[last.length - 1].topic : null;
+    var notTopic = base.filter(function (x) {
+      return x.topic !== prevTopic && (extraTopic || []).indexOf(x.topic) === -1;
+    });
+    if (notTopic.length) base = notTopic;
+    var n = (((seed * prime) % base.length) + base.length) % base.length;
+    return base[n];
+  }
   function pickFresh(arr, seed, prime) {
     var q = pick(arr, seed, prime), guard = 0;
     while (q && arr.length > 1 && seen().indexOf(q.id) !== -1 && guard++ < 8) {
@@ -234,12 +270,12 @@
       mcq = dailyMcq(seq, s);
       if (mcq) { state.picks[seq] = mcq.id; save(); }
     }
-    return {
-      seq: seq,
-      mcq: present(mcq),
-      tf: pickUnseen(bank.tf, seq, 5077),
-      essay: pickUnseen(bank.essay, seq, 6271)
-    };
+    var usedSrc = mcq ? [srcKey(mcq)] : [];
+    var usedTopic = mcq ? [mcq.topic] : [];
+    var tf = spreadPick(bank.tf, seq, 5077, usedSrc, usedTopic);
+    if (tf) { usedSrc.push(srcKey(tf)); usedTopic.push(tf.topic); }
+    var essay = spreadPick(bank.essay, seq, 6271, usedSrc, usedTopic);
+    return { seq: seq, mcq: present(mcq), tf: tf, essay: essay };
   }
   var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077 };
   var FACT_ORDER = ['HVAC', 'Firefighting'];
@@ -250,7 +286,12 @@
       if (!list.length) return;
       var fresh = unseenOf(list);
       var pool = fresh.length ? fresh : list;
-      out.push(pool[(cursor * FACT_STRIDE[t] + i * 13) % pool.length]);
+      var picked = null;
+      for (var k = 0; k < pool.length; k++) {
+        var cand = pool[(cursor * FACT_STRIDE[t] + i * 13 + k) % pool.length];
+        if (cand && out.every(function (o) { return srcKey(o) !== srcKey(cand); })) { picked = cand; break; }
+      }
+      if (picked) out.push(picked);
     });
     // three facts on every open even when a topic is thin: fill from the whole pool
     var guard = 0;
@@ -431,7 +472,7 @@
     renderFacts();
     if ($('slotNote')) $('slotNote').textContent = winRange(view);
 
-    if (p.mcq) markSeen(p.mcq.id);
+    if (p.mcq) { markSeen(p.mcq.id); noteCard(p.mcq); }
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
     rich($('mcqQ'), p.mcq.q);
@@ -778,12 +819,13 @@
   function nextPractice() {
     var list = buildPracticePool();
     if (!list.length) return;
-    var one = list[Math.floor(Math.random() * list.length)];
-    if (practice.current && list.length > 1) {
-      var guard = 0;
-      while (one.item.id === practice.current.id && guard++ < 12) one = list[Math.floor(Math.random() * list.length)];
-    }
+    var prevTopic = practice.current ? practice.current.topic : null;
+    var ok = list.filter(function (x) { return !blockedSrc(x.item) && x.item.topic !== prevTopic; });
+    if (!ok.length) ok = list.filter(function (x) { return !blockedSrc(x.item); });
+    if (!ok.length) ok = list;
+    var one = ok[Math.floor(Math.random() * ok.length)];
     markSeen(one.item.id);
+    noteCard(one.item);
     practice.current = one.kind === 'mcq' ? present(one.item) : one.item;
     practice.currentKind = one.kind;
     practice.answered = false;
