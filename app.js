@@ -806,7 +806,17 @@
   }
   // Called on every load and every return to the foreground. A finished set
   // gives way to the next one; an unfinished set stays put so nothing is skipped.
+  // A genuine open of the app gives a new set once the current one is finished.
+  // A back step inside the run is NOT an open: it must never advance or re-pick.
+  function isRealOpen() {
+    try {
+      var n = performance.getEntriesByType('navigation')[0];
+      if (!n) return true;
+      return n.type === 'navigate' || n.type === 'reload';
+    } catch (e) { return true; }
+  }
   function advanceOnOpen() {
+    if (!isRealOpen()) return;
     var rec = recOf(String(state.set));
     if (setComplete(rec)) {
       state.set = state.set + 1;
@@ -1187,7 +1197,16 @@
     window.__mepRich = rich;
     factsScreen = true;
     $('sheetBack').addEventListener('click', function () { closeFactSheet(false); });
-    window.addEventListener('popstate', function () { if (sheetOpen) closeFactSheet(true); });
+    // One buffer entry at boot, so a back press inside the app closes the panel it
+    // came from instead of leaving the app (leaving it means a fresh open, and a
+    // fresh open is allowed to move to a new set).
+    try { history.pushState({ mepRoot: 1 }, ''); } catch (e) {}
+    window.addEventListener('popstate', function () {
+      if (sheetOpen) { closeFactSheet(true); return; }
+      // Back inside the run: repaint the card that was on screen. The set and the
+      // picks are pinned, so this lands on the same questions with their answers.
+      try { renderDaily(); } catch (e) {}
+    });
     advanceOnOpen();
     state.facts = state.facts + 1; save();
     if (!((bank.facts || []).length)) refetchFacts(10);
