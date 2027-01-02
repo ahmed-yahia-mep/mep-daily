@@ -175,6 +175,10 @@ body{
 }
 .answer h3{margin:12px 0 6px;font-size:12px;letter-spacing:.12em;color:var(--ink-3);font-weight:500}
 .answer p{margin:0;font-size:15px;color:var(--ink-2);line-height:1.85}
+.prov{margin:10px 0 0;font-size:11.5px;color:var(--ink-3);letter-spacing:.02em}
+.trap{margin:8px 0 0;font-size:14px;line-height:1.8;color:var(--ink-2)}
+.trap b{color:var(--ink-3);font-weight:600}
+.trap.hot{color:var(--bad);background:rgba(255,107,107,.08);border:1px solid rgba(255,107,107,.22);border-radius:14px;padding:11px 13px}
 .verdict{
   display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;
   padding:6px 13px;border-radius:99px;
@@ -317,4 +321,56 @@ body{
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
   .card,.answer{animation:none!important;transform:none!important}
+}
+
+/* ---------- typography: the pre-redesign type scale, restored exactly ----------
+   Family: PlexAr (IBM Plex Sans Arabic for Arabic runs, IBM Plex Sans for Latin),
+   weights 400 / 500 / 600 / 700 as declared in the @font-face block above.
+   Sizes and line heights below are the ones the app used before the redesign. */
+body{font-size:16px;line-height:1.8}
+.brand{font-size:15px;font-weight:600;letter-spacing:.01em}
+.brand b{font-size:11px;font-weight:500;letter-spacing:.2em}
+.hdate{font-size:12px;letter-spacing:0}
+.chip{font-size:11px;letter-spacing:.06em}
+.idxbtn{font-size:11px;letter-spacing:.08em}
+.themebtn{font-size:15px}
+.q{font-size:17px;line-height:1.85;font-weight:600;letter-spacing:0;margin:0 0 14px}
+.srcline{font-size:10.5px;letter-spacing:.02em;line-height:1.7}
+.badge{font-size:10px;letter-spacing:.07em;padding:3px 9px}
+.step{font-size:11px;letter-spacing:.06em}
+.opt{font-size:15.5px;line-height:1.75;font-weight:400}
+.opt .k{font-size:13px;font-weight:600}
+.answer h3{font-size:14px;font-weight:600;letter-spacing:0}
+.answer p{font-size:15px;line-height:1.85}
+.verdict{font-size:14px;font-weight:600}
+.prov{font-size:11px;letter-spacing:.02em}
+.trap{font-size:15px;line-height:1.85}
+.next,.reveal{font-size:15.5px;font-weight:600}
+.ghost{font-size:13px;font-weight:400}
+.write{font-size:15.5px;line-height:1.75}
+.hint{font-size:13px}
+.check{font-size:15px;line-height:1.8}
+.factsTitle{font-size:10px;letter-spacing:.16em}
+.factText{font-size:15px;line-height:1.75}
+.factSrc{font-size:10.5px;letter-spacing:.02em}
+.explain{font-size:10px;letter-spacing:.04em}
+.sheetTitle{font-size:10px;letter-spacing:.08em}
+.sheetFact{font-size:15.5px;line-height:1.85}
+.sheetX{font-size:15px;line-height:1.85}
+.menuTitle{font-size:10px;letter-spacing:.16em}
+.topicChip{font-size:15px;font-weight:600}
+.topicChip .cnt{font-size:11px}
+.backBox{font-size:13.5px}
+.practice-entry b{font-size:15px}
+.practice-entry span{font-size:12.5px}
+.foot{font-size:11px}
+.done .muted{font-size:15px}
+.dayRing::after{font-size:12px}
+.flowbar::before{font-size:10px;letter-spacing:.16em}
+@media (min-width:1000px){
+  .brand{font-size:15px;letter-spacing:.01em}
+  .brand b{font-size:11px;letter-spacing:.2em}
+  .hdate{font-size:12px}
+  .q{font-size:17px}
+  .opt{padding:15px 16px}
 }
