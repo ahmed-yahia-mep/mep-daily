@@ -124,6 +124,23 @@
     try { return new Intl.DateTimeFormat('ar-EG', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(d || new Date()); }
     catch (e) { return ymd(cairoParts()); }
   }
+
+  /* ---- theme + motion layer ---- */
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+    try { localStorage.setItem('mep-theme', t); } catch (e) {}
+  }
+  (function () {
+    var saved = 'dark';
+    try { saved = localStorage.getItem('mep-theme') || 'dark'; } catch (e) {}
+    applyTheme(saved);
+    var b = $('themeBtn');
+    if (b) b.addEventListener('click', function () {
+      var now = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+      applyTheme(now);
+    });
+  })();
+
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || { slots: {} }; } catch (e) { return { slots: {} }; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -262,22 +279,31 @@
     var n = ((seq % pool.length) + pool.length) % pool.length;
     return pool[n];
   }
+  function byId(arr, id) {
+    if (!id) return null;
+    for (var i = 0; i < (arr || []).length; i++) if (arr[i] && arr[i].id === id) return arr[i];
+    return null;
+  }
+  // The set for a seq is decided once and kept, so leaving a card for a sheet,
+  // going into practice, coming back or reloading the page lands on the same set.
   function pairFor(s) {
     var seq = seqOf(s);
     state.picks = state.picks || {};
+    var kept = state.picks[seq];
+    if (kept && typeof kept === 'object') {
+      var km = byId(bank.mcq, kept.mcq), kt = byId(bank.tf, kept.tf), ke = byId(bank.essay, kept.essay);
+      if (km && kt && ke) return { seq: seq, mcq: present(km), tf: kt, essay: ke };
+    }
     var mcq = null;
-    if (state.picks[seq]) {
-      mcq = (bank.mcq || []).filter(function (q) { return q.id === state.picks[seq]; })[0] || null;
-    }
-    if (!mcq) {
-      mcq = dailyMcq(seq, s);
-      if (mcq) { state.picks[seq] = mcq.id; save(); }
-    }
+    if (kept && typeof kept === 'string') mcq = byId(bank.mcq, kept);
+    if (!mcq) mcq = dailyMcq(seq, s);
     var usedSrc = mcq ? [srcKey(mcq)] : [];
     var usedTopic = mcq ? [mcq.topic] : [];
     var tf = spreadPick(bank.tf, seq, 5077, usedSrc, usedTopic);
     if (tf) { usedSrc.push(srcKey(tf)); usedTopic.push(tf.topic); }
     var essay = spreadPick(bank.essay, seq, 6271, usedSrc, usedTopic);
+    state.picks[seq] = { mcq: mcq ? mcq.id : null, tf: tf ? tf.id : null, essay: essay ? essay.id : null };
+    save();
     return { seq: seq, mcq: present(mcq), tf: tf, essay: essay };
   }
   var FACT_STRIDE = { HVAC: 7919, Firefighting: 5077 };
@@ -339,6 +365,7 @@
     sh.hidden = false;
     body.scrollTop = 0;
     sheetOpen = true;
+    try { state.scrollBack = window.scrollY || 0; save(); } catch (e) {}
     try { history.pushState({ mepSheet: 1 }, ''); } catch (e) {}
     try { window.scrollTo(0, 0); } catch (e) {}
   }
@@ -349,6 +376,7 @@
     sheetOpen = false;
     renderFacts();
     if (!fromPop) { try { if (history.state && history.state.mepSheet) history.back(); } catch (e) {} }
+    try { if (typeof state.scrollBack === 'number') window.scrollTo(0, state.scrollBack); } catch (e) {}
   }
   function renderFacts() {
     var card = $('factsCard');
@@ -439,18 +467,39 @@
     var bar = $('flowBar');
     if (!bar) return;
     for (var i = 0; i < bar.children.length; i++) bar.children[i].className = done[i] ? 'on' : '';
+    var ring = $('dayRing');
+    if (ring) {
+      var n = 0;
+      for (var k = 0; k < done.length; k++) if (done[k]) n++;
+      ring.style.setProperty('--p', String(Math.round((n / done.length) * 100)));
+      ring.setAttribute('data-txt', n + ' / ' + done.length);
+    }
   }
+  (function () {
+    var top = document.querySelector('.top');
+    if (!top || document.getElementById('dayRing')) return;
+    var r = document.createElement('div');
+    r.id = 'dayRing'; r.className = 'dayRing'; r.setAttribute('data-txt', '0 / 3');
+    top.appendChild(r);
+  })();
   function showStep(n) {
     stepNow = n;
+    state.step = n; save();
+    var enterCls = 'enter';
     var cards = [$('mcqCard'), $('tfCard'), $('essayCard'), $('doneCard')];
     for (var i = 0; i < cards.length; i++) {
       var c = cards[i];
       if (!c) continue;
+      c.classList.remove('enter');
       if (i !== n) { c.hidden = true; continue; }
       c.hidden = false;
       c.classList.remove('enter');
       void c.offsetWidth;
       c.classList.add('enter');
+      // the entrance is decoration only: drop it either way so nothing can stay hidden
+      (function (el) {
+        setTimeout(function () { el.classList.remove('enter'); }, 700);
+      })(c);
     }
     var fc = $('factsCard');
     if (fc) fc.hidden = true;
@@ -630,7 +679,9 @@
     var rec = recOf(key);
     e.ans.forEach(function (line, i) {
       var lab = document.createElement('label');
-      lab.className = 'check';
+      lab.className = 'check bullet';
+      // staggered settle: transform only, so a slow phone can never leave a line hidden
+      lab.style.animationDelay = (i * 80) + 'ms';
       var cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = !!(rec.ticks && rec.ticks[i]);
