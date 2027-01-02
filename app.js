@@ -40,7 +40,13 @@
     var out = [];
     for (k = 0; k < n; k++) out.push(q.o[idx[k]]);
     var ai = idx.indexOf(q.a);
-    return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src };
+    var tr = null;
+    if (Array.isArray(q.tr) && q.tr.length === n) {
+      tr = [];
+      for (k = 0; k < n; k++) tr.push(q.tr[idx[k]]);
+    }
+    return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src,
+             x: q.x, xk: q.xk, why: q.why, tr: tr };
   }
   var $ = function (id) { return document.getElementById(id); };
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
@@ -627,9 +633,46 @@
     if (rec.mcqOk === true) { v.className = 'verdict ok'; v.textContent = 'صح ✓'; }
     else if (rec.mcqOk === false) { v.className = 'verdict no'; v.textContent = 'مش صح'; }
     if (v.textContent) box.appendChild(v);
+    if (q.why) {
+      var hw = document.createElement('h3'); hw.textContent = 'ليه الإجابة دي صح';
+      var pw = document.createElement('p'); rich(pw, q.why);
+      box.appendChild(hw); box.appendChild(pw);
+    }
     var h = document.createElement('h3'); rich(h, 'الإجابة الصح: ' + KEYS[q.a] + ' — ' + q.o[q.a]);
     var p1 = document.createElement('p'); rich(p1, q.r);
     box.appendChild(h); box.appendChild(p1);
+    // provenance of the explanation: the paper's own words, or ours
+    var prov = document.createElement('p');
+    prov.className = 'prov';
+    prov.textContent = q.xk === 'own'
+      ? 'شرح من بره الورق — مش من الصفحة'
+      : 'الشرح من الورق' + (q.src ? ' — ' + String(q.src).split('—').pop().trim() : '');
+    box.appendChild(prov);
+    // the trap behind each wrong option, so a wrong pick teaches something
+    if (Array.isArray(q.tr)) {
+      var picked = rec && typeof rec.pick === 'number' ? rec.pick : -1;
+      var wrong = [];
+      for (var ti = 0; ti < q.o.length; ti++) {
+        if (ti === q.a) continue;
+        if (q.tr[ti]) wrong.push({ i: ti, t: q.tr[ti] });
+      }
+      if (picked >= 0 && picked !== q.a && q.tr[picked]) {
+        var hT = document.createElement('h3'); hT.textContent = 'الفخ اللي وقعت فيه';
+        var pT = document.createElement('p'); pT.className = 'trap hot'; rich(pT, q.tr[picked]);
+        box.appendChild(hT); box.appendChild(pT);
+      }
+      var others = wrong.filter(function (w) { return w.i !== picked; });
+      if (others.length) {
+        var hO = document.createElement('h3'); hO.textContent = 'فخاخ الاختيارات التانية';
+        box.appendChild(hO);
+        others.forEach(function (w) {
+          var li = document.createElement('p'); li.className = 'trap';
+          var b = document.createElement('b'); b.textContent = KEYS[w.i] + ': ';
+          li.appendChild(b); var sp = document.createElement('span'); rich(sp, w.t); li.appendChild(sp);
+          box.appendChild(li);
+        });
+      }
+    }
   }
 
   function answerDaily(p, i) {
