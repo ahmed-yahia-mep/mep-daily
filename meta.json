@@ -9,7 +9,7 @@
  ],
  "mcq": {
   "file": "bank-parts.json",
-  "count": 1344,
+  "count": 1356,
   "stride": 7919
  },
  "tf": {
@@ -31,5 +31,17 @@
   "HVAC",
   "Firefighting"
  ],
- "note": "counts here are informational only"
+ "note": "counts here are informational only",
+ "code": {
+  "files": [
+   "code01.json",
+   "code02.json",
+   "code03.json",
+   "code04.json",
+   "code05.json",
+   "code06.json"
+  ],
+  "count": 53
+ },
+ "parts_total": 17
 }
