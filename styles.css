@@ -41,6 +41,8 @@ body{
   background-repeat:no-repeat; background-attachment:fixed;
   transition:background-color .4s var(--ease),color .4s var(--ease);
 }
+/* one family everywhere: form controls do not inherit font-family from the page by default */
+button,input,select,textarea{font-family:var(--sans);font-synthesis:none}
 .wrap{max-width:680px;margin:0 auto;padding:0 18px calc(34px + env(safe-area-inset-bottom))}
 
 /* ---------- header ---------- */
