@@ -2,7 +2,7 @@
    Page + app code + data: network-first (a stale UI or stale bank must never survive an update).
    Fonts + icons: cache-first (they never change).
    Offline: falls back to the last cached copy. */
-var CACHE = 'mep-daily-v129';
+var CACHE = 'mep-daily-v130';
 var PAGE = ["./", "./index.html", "./app.js", "./app.css", "./fonts-extra.css", "./bites.js", "./manifest.webmanifest", "./hv41.json", "./hv42.json", "./hv43.json", "./hv44.json", "./hv45.json", "./hv46.json", "./fire01.json", "./fire02.json", "./fire03.json", "./fire04.json", "./fire05.json", "./tf.json", "./essay.json", "./facts.json", "./code01.json", "./code02.json", "./code03.json", "./code04.json", "./code05.json", "./code06.json"];
 var STATIC = ["./plex-ar-400.woff2", "./plex-ar-500.woff2", "./plex-ar-600.woff2", "./plex-ar-700.woff2", "./plex-la-400.woff2", "./plex-la-600.woff2", "./icon-192-v2.png", "./icon-512-v2.png", "./icon-maskable-512-v2.png", "./apple-touch-icon.png", "./favicon-32.png"];
 var TIMEOUT = 6000;

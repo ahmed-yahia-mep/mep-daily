@@ -205,3 +205,11 @@ html,body,body *{font-family:var(--sans)}
 .srcsec{align-items:center}
 .srcsec span{min-width:0;flex:1;overflow-wrap:break-word;line-height:1.5}
 .srcsec b{white-space:nowrap;flex:none;margin-inline-start:10px}
+
+/* fact card: the question is the handle, the answer sits under it */
+.bitea{margin-top:10px;border-top:1px solid var(--line);padding-top:9px}
+.bitea summary{cursor:pointer;list-style:none;font-size:12.5px;color:var(--ink2);display:flex;gap:8px;align-items:flex-start}
+.bitea summary::-webkit-details-marker{display:none}
+.bitea summary::before{content:'؟';flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;margin-top:1px}
+.bitea[open] summary::before{content:'✓'}
+.bitea .biteans{margin:8px 0 0;font-size:13.5px;line-height:1.65;color:var(--ink)}

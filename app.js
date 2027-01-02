@@ -233,14 +233,18 @@
   function pickBite() {
     var bites = window.BITES || [];
     if (!bites.length) return null;
-    var t = statsByTopic();
-    var weakest = Object.keys(t).filter(function (k) { return t[k].seen >= 2; }).sort(function (a, b) { return t[a].pct - t[b].pct; })[0];
-    var pool = weakest ? bites.filter(function (b) { return b.topic === weakest; }) : [];
-    if (!pool.length) {
-      var dayIdx = Math.floor(Date.now() / 86400000) % bites.length;   // rotates the discipline day to day
-      return bites[dayIdx];
+    // one new fact per app open, no repeat until the pool has cycled
+    if (!S.bite) {
+      var seen = state.biteSeen || (state.biteSeen = []);
+      var pool = bites.filter(function (b) { return seen.indexOf(b.id) < 0; });
+      if (!pool.length) { seen.length = 0; pool = bites.slice(); }
+      var pick = pool[Math.floor(Math.random() * pool.length)];
+      seen.push(pick.id);
+      while (seen.length > bites.length) seen.shift();
+      S.bite = pick;
+      save();
     }
-    return pool[Math.floor(Date.now() / 86400000) % pool.length];
+    return S.bite;
   }
 
   /* ---------- home ---------- */
@@ -279,19 +283,24 @@
         '<div class="kpi"><b class="num">' + due + '</b><span>مستحق مراجعة</span></div>' +
         '<div class="kpi"><b class="num">' + level() + '</b><span>المستوى</span></div>' +
       '</section>' +
-      '<section class="card"><div class="between" style="margin-bottom:8px"><h2 class="sh" style="margin:0">معلومة النهاردة</h2>' +
+      '<section class="card"><div class="between" style="margin-bottom:8px"><h2 class="sh" style="margin:0">معلومة جديدة</h2>' +
         '<span class="badge" data-t="' + esc(bite ? bite.topic : '') + '">' + esc(bite ? bite.topic : '') + '</span></div>' +
         (bite ? '<p class="qtext" style="font-size:15.5px">' + richText(bite.title) + '</p>' +
           '<p class="muted" style="font-size:14px">' + richText(bite.ar) + '</p>' +
           (bite.eq ? '<div class="eq"><span class="ltr" dir="ltr">' + esc(bite.eq) + '</span>' + (bite.eqnote ? '<span class="eqn">' + richText(bite.eqnote) + '</span>' : '') + '</div>' : '') +
           '<p class="prov">' + richText(bite.ex) + '</p>' +
-          '<div class="between" style="margin-top:10px"><span class="muted" style="font-size:12.5px">' + richText(bite.q) + '</span></div>' : '<div class="empty">لسه مفيش معلومة</div>') +
+          '<details class="bitea"><summary>' + richText(bite.q) + '</summary>' +
+            '<p class="biteans">' + richText(bite.a || '') + '</p></details>' : '<div class="empty">لسه مفيش معلومة</div>') +
       '</section>' +
       '<section class="card tight"><div class="between"><span class="muted">الستريك</span><b class="num">' + streakDays() + ' يوم</b></div>' +
         '<div class="between"><span class="muted">التنبيه الجاي</span><b class="num">' + slotLabel(nextSlot()) + '</b></div></section>' +
       (feat ? '<section class="card"><div class="between" style="margin-bottom:10px"><h2 class="sh" style="margin:0">سؤال اليوم</h2><span class="badge" data-t="' + esc(feat.topic) + '"><i class="dot"></i>' + esc(feat.topic) + '</span></div>' +
         '<p class="qtext">' + richText(feat.q) + '</p><p class="qsrc">' + srcHTML(feat.src) + '</p>' +
-        '<button class="btn primary block" id="startQ">ابدأ</button></section>' : '') +
+        '<details class="bitea"><summary>شوف الإجابة</summary>' +
+          '<p class="biteans"><b>الإجابة: </b>' + esc((feat.opts || [])[feat.ans] || '') + '</p>' +
+          (feat.why ? '<p class="muted" style="font-size:13px;margin-top:6px">' + richText(feat.why) + '</p>' : '') +
+        '</details>' +
+        '<button class="btn primary block" id="startQ" style="margin-top:10px">ابدأ</button></section>' : '') +
       '<section class="card"><h2 class="sh">System health</h2><div class="rings">' + rings + '</div></section>' +
       (weakest.length ? '<section class="card"><h2 class="sh">أضعف النقاط</h2>' + weakest.map(function (t) {
         return '<div class="weakrow"><span class="badge" data-t="' + esc(t) + '">' + esc(t) + '</span><span class="bar"><i style="width:' + topics[t].pct + '%"></i></span><b class="num">' + topics[t].pct + '%</b></div>';
@@ -356,7 +365,7 @@
   }
 
   /* ---------- practice ---------- */
-  var S = { queue: [], i: 0, item: null, picked: null, conf: '', revealed: false, correct: null, stats: { ok: 0, bad: 0 } };
+  var S = { queue: [], i: 0, item: null, picked: null, conf: '', revealed: false, correct: null, stats: { ok: 0, bad: 0 }, bite: null };
   function startSession(mode) {
     var pool = DATA.mcq.concat(DATA.tf, DATA.code);
     var q = [];
@@ -667,7 +676,7 @@
   function nextQuestionPayload() {
     var pick = pickReminderItem();
     if (!pick) return null;
-    if (pick.kind === 'bite') return { title: 'معلومة النهاردة يا مهندس', body: pick.bite.title + ' — ' + pick.bite.q, bite: pick.bite, biteId: pick.bite.id };
+    if (pick.kind === 'bite') return { title: 'معلومة جديدة يا مهندس', body: pick.bite.title + ' — ' + pick.bite.q, bite: pick.bite, biteId: pick.bite.id };
     var it = pick.item;
     return { title: 'سؤال سريع يا مهندس', body: String(it.q).slice(0, 160), item: it };
   }
@@ -702,6 +711,8 @@
   function boot() {
     applyTheme();
     $('themeBtn').addEventListener('click', function () { state.theme = state.theme === 'light' ? 'dark' : 'light'; save(); applyTheme(); });
+    var bell = $('bellBtn');
+    if (bell) bell.addEventListener('click', function () { route('profile'); });
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
       b.addEventListener('click', function () { route(b.getAttribute('data-tab')); });
     });
