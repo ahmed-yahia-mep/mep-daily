@@ -116,6 +116,19 @@
       .sort(function (a, b) { return (state.items[a.id].due || 0) - (state.items[b.id].due || 0); });
   }
   function freshItems(pool) { return pool.filter(function (it) { return !state.items[it.id] || !state.items[it.id].seen; }); }
+  /* the practice cycle: every item once before any item twice, and it survives a reopen */
+  function servedMap() { return state.served || (state.served = {}); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function cycleQueue(pool) {
+    var s = servedMap();
+    var unseen = pool.filter(function (it) { return !s[it.id]; });
+    var seen = pool.filter(function (it) { return s[it.id]; });
+    shuffle(unseen); shuffle(seen);
+    var out = [], got = {};
+    unseen.concat(seen).forEach(function (it) { if (!got[it.id]) { got[it.id] = 1; out.push(it); } });
+    return out;
+  }
+  function servedCount() { var s = servedMap(), n = 0; for (var k in s) if (s[k]) n++; return n; }
 
   /* ---------- numbers & units ---------- */
   function parseQty(s) {
@@ -372,21 +385,25 @@
     if (mode === 'due') q = dueItems(pool);
     else if (mode === 'mistakes') q = pool.filter(function (it) { var r = state.items[it.id]; return r && r.bad > 0; });
     else if (mode === 'code') q = DATA.code.slice();
-    else { q = freshItems(pool); if (!q.length) q = pool.slice(); }
+    else { q = cycleQueue(pool); }
     if (!q.length) q = pool.slice();
-    S = { queue: q.slice(0, 30), i: 0, item: null, picked: null, conf: '', revealed: false, correct: null, stats: { ok: 0, bad: 0 }, done: [], t0: Date.now() };
+    q = q.slice(0, 30);
+    S = { queue: q, i: 0, item: null, picked: null, conf: '', revealed: false, correct: null, stats: { ok: 0, bad: 0 }, done: [], t0: Date.now() };
     route('practice');
   }
   function viewPractice() {
     if (!S.item) {
       if (!S.queue.length) {
+        var bank = DATA.mcq.concat(DATA.tf, DATA.code).length;
         view.innerHTML = '<section class="card"><h2 class="sh">تمرين</h2>' +
+          '<p class="muted" style="margin:0 0 10px;font-size:13px">مشيت في البنك: <b class="num">' + ar(servedCount()) + '</b> من <b class="num">' + ar(bank) + '</b></p>' +
           '<div class="quick"><button class="btn primary" data-go="due">مراجعة المستحق</button><button class="btn" data-go="random">جديد</button>' +
           '<button class="btn" data-go="mistakes">أخطائي</button><button class="btn" data-go="code">كود</button></div></section>';
         Array.prototype.forEach.call(view.querySelectorAll('[data-go]'), function (b) { b.addEventListener('click', function () { startSession(b.getAttribute('data-go')); }); });
         return;
       }
       S.item = S.queue[S.i]; S.picked = null; S.conf = ''; S.revealed = false; S.correct = null;
+      if (S.item) { var sv = servedMap(); if (!sv[S.item.id]) { sv[S.item.id] = 1; save(); } }
     }
     var it = S.item;
     var body;
@@ -405,7 +422,8 @@
         '<div class="qmeta"><span class="badge" data-t="' + esc(it.topic) + '"><i class="dot"></i>' + esc(it.topic) + '</span>' +
         (it.d ? '<span class="badge">' + esc(it.d) + '</span>' : '') +
         (it.kind === 'code' ? '<span class="badge">كود</span>' : '') +
-        '<span class="badge num">' + ar(S.i + 1) + ' من ' + ar(S.queue.length) + '</span></div>' +
+        '<span class="badge num">' + ar(S.i + 1) + ' من ' + ar(S.queue.length) + '</span>' +
+        '<span class="badge num">البنك ' + ar(servedCount()) + ' من ' + ar(DATA.mcq.concat(DATA.tf, DATA.code).length) + '</span></div>' +
         '<p class="qtext">' + richText(it.q) + '</p>' +
         '<p class="qsrc">' + [srcHTML(it.src), it.code ? esc(codeLabel(it.code)) : ''].filter(function (s) { return s && s !== ' — ص '; }).join(' — ') + '</p>' +
         body +
@@ -599,10 +617,33 @@
     var tb = $('toBank'); if (tb) tb.addEventListener('click', function () { route('mistakes'); });
   }
 
+  /* ---------- the Android wrapper's notification bridge ---------- */
+  function bridge() { return (window.MepApp && typeof window.MepApp.notifySchedule === 'function') ? window.MepApp : null; }
+  function permState() {
+    var b = bridge();
+    if (b) { try { return String(b.notifyPermission() || 'unknown'); } catch (e) { return 'unknown'; } }
+    if (!('Notification' in window)) return 'unsupported';
+    return Notification.permission;
+  }
+  function remEnabled() {
+    var b = bridge();
+    if (b && typeof b.notifyEnabled === 'function') { try { return String(b.notifyEnabled()) === 'true'; } catch (e) {} }
+    return !!rem().on;
+  }
+  function syncSchedule() {
+    var b = bridge(); if (!b) return null;
+    try {
+      var r = rem();
+      if (!r.on) { b.notifySchedule(''); return 'ok'; }
+      var list = r.slots.slice().sort(function (x, y) { return x - y; }).map(function (h) { return (h < 10 ? '0' : '') + h + ':00'; }).join(',');
+      return String(b.notifySchedule(list) || '');
+    } catch (e) { return 'error'; }
+  }
+
   /* ---------- profile ---------- */
   function viewProfile() {
-    var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-    var permLabel = perm === 'granted' ? 'مفعّل' : perm === 'denied' ? 'مرفوض من المتصفح' : 'اسمح';
+    var perm = permState();
+    var permLabel = perm === 'granted' ? 'مفعّل' : perm === 'denied' ? 'مرفوض — افتح الإعدادات' : perm === 'unsupported' ? 'مش متاح هنا' : 'اسمح';
     view.innerHTML = '<section class="card"><h2 class="sh">الإعدادات</h2>' +
       '<div class="row"><span>الوضع</span><span class="seg" role="group" aria-label="الوضع">' +
         '<button class="segb' + (state.theme !== 'light' ? ' on' : '') + '" data-theme="dark">ليلي</button>' +
@@ -615,7 +656,7 @@
       '<div class="muted" style="font-size:13px;margin:2px 0 8px">التنبيه بيوصلك بنص السؤال نفسه، مش بدعوة تفتح التطبيق.</div>' +
       '<button class="btn block" id="ntTest" style="margin:10px 0">جرّب تنبيه</button></section>' +
       '<section class="card"><h2 class="sh">مواعيد التنبيه</h2>' +
-        '<div class="between" style="padding:8px 0"><span>التنبيه اليومي</span><button class="btn" id="ron">' + (rem().on ? 'شغّال' : 'مقفول') + '</button></div>' +
+        '<div class="between" style="padding:8px 0"><span>التنبيه اليومي</span><button class="btn" id="ron">' + (remEnabled() ? 'شغّال' : 'مقفول') + '</button></div>' +
         '<div class="muted" style="font-size:13px;margin:2px 0 10px">من ساعة لـ 4 مرات في اليوم. الساعة اللي مفيش فيها حاجة مستحقة بتجيب أضعف نقطة عندك، أو معلومة اليوم.</div>' +
         rem().slots.slice(0, 4).map(function (h, i) {
           var opts = '';
@@ -637,30 +678,47 @@
     });
     var nt = $('nt');
     if (nt) nt.addEventListener('click', function () {
-      if (!('Notification' in window)) { toast('المتصفح مش بيدعم التنبيهات'); return; }
+      var b = bridge();
+      if (b) {
+        var p = permState();
+        if (p !== 'granted' && typeof b.notifyOpenSettings === 'function') { try { b.notifyOpenSettings(); } catch (e) {} }
+        viewProfile();
+        toast(p === 'granted' ? 'التنبيهات مفعّلة' : 'فعّل التنبيهات من إعدادات التطبيق');
+        return;
+      }
+      if (!('Notification' in window)) { toast('التنبيهات مش متاحة على المتصفح ده'); return; }
       Notification.requestPermission().then(function (p) { viewProfile(); toast(p === 'granted' ? 'التنبيهات مفعّلة' : 'لازم تسمح بالتنبيهات من إعدادات المتصفح'); });
     });
     var ntTest = $('ntTest');
-    if (ntTest) ntTest.addEventListener('click', function () { fireNotification(); });
+    if (ntTest) ntTest.addEventListener('click', function () {
+      var b = bridge();
+      if (b) {
+        var r = 'error';
+        try { r = String(b.notifyTest() || ''); } catch (e) {}
+        toast(r === 'ok' ? 'اتبعت تنبيه تجريبي' : 'التنبيهات مش مفعّلة — اسمح بيها الأول');
+        return;
+      }
+      fireNotification();
+    });
     var ron = $('ron');
-    if (ron) ron.addEventListener('click', function () { rem().on = !rem().on; save(); viewProfile(); });
+    if (ron) ron.addEventListener('click', function () { rem().on = !rem().on; save(); syncSchedule(); viewProfile(); });
     var tin = view.querySelectorAll('.tin');
     Array.prototype.forEach.call(tin, function (sel) {
       sel.addEventListener('change', function () {
         var h = parseInt(sel.value, 10);
         if (isNaN(h)) return;
         var i = parseInt(sel.getAttribute('data-i'), 10);
-        rem().slots[i] = h; rem().slots = slots(); save(); viewProfile();
+        rem().slots[i] = h; rem().slots = slots(); save(); syncSchedule(); viewProfile();
       });
     });
     var radd = $('radd');
     if (radd) radd.addEventListener('click', function () {
       var s = rem().slots.slice(); var cand = [6, 14, 21, 0, 9, 18, 12, 7];
       for (var i = 0; i < cand.length; i++) if (s.indexOf(cand[i]) < 0) { s.push(cand[i]); break; }
-      rem().slots = s.slice(0, 4); save(); viewProfile();
+      rem().slots = s.slice(0, 4); save(); syncSchedule(); viewProfile();
     });
     var rdel = $('rdel');
-    if (rdel) rdel.addEventListener('click', function () { rem().slots = slots().slice(0, -1); save(); viewProfile(); });
+    if (rdel) rdel.addEventListener('click', function () { rem().slots = slots().slice(0, -1); save(); syncSchedule(); viewProfile(); });
     var rp = $('rpause');
     if (rp) rp.addEventListener('click', function () { rem().paused = !rem().paused; save(); viewProfile(); });
     var rq = $('rquiet');
@@ -720,6 +778,7 @@
     view.innerHTML = '<section class="card"><div class="skel" style="width:60%"></div><div class="skel"></div><div class="skel" style="width:80%"></div></section>';
     loadData().then(function () {
       if (chip) chip.textContent = 'Lv ' + ar(level());
+      syncSchedule();
       if (!openPending()) route(state.tab || 'home');
     }).catch(function (e) {
       view.innerHTML = '<section class="card"><h2 class="sh">تعذر التحميل</h2><p class="muted">' + esc(e.message) + '</p><button class="btn" onclick="location.reload()">حاول تاني</button></section>';
