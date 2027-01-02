@@ -1351,7 +1351,7 @@
    "topic": "HVAC",
    "d": "متوسط",
    "src": "Document 44 — ص 113",
-   "q": "اشرح معنى الـ register، وعرض الـ LBG في المحاضرة.",
+   "q": "اشرح معنى الـ register، وعرض الـ LBG.",
    "ans": [
     "الـ register هو الـ grille اللي معاه volume damper، والـ grille العادي مافيهوش damper.",
     "عرض الـ LBG من 4 لـ 10 بوصة، والعرض هو اللي بيفرق في الـ CFM/ft والـ NC والـ throw.",
@@ -1482,7 +1482,7 @@
    "topic": "HVAC",
    "d": "صعب",
    "src": "Document 43 — ص 78",
-   "q": "اشرح الـ hourly profile والـ weekend profile والـ fan schedule، وسماكة الحوائط في المحاضرة.",
+   "q": "اشرح الـ hourly profile والـ weekend profile والـ fan schedule، وسماكة الحوائط.",
    "ans": [
     "profile يومي: 10% ثم 100% من 8 لـ 18، ثم 70% من 18 لـ 21، ثم 10% من 21 لـ 24.",
     "الـ weekend profile في المحاضرة 10%، لأن المبنى بيبقى شبه فاضي في الويكند.",
