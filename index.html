@@ -3,136 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MEP Daily</title>
-<meta name="description" content="MEP Daily — سؤال اختيار وسؤال مقالي كل يوم، من متوسط لصعب.">
-<meta name="theme-color" content="#05070c">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<title>MEP Engineer Companion</title>
+<meta name="theme-color" content="#0B1220">
+<meta name="app-version" content="147">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="MEP Daily">
-<link rel="preload" href="plex-ar-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="plex-ar-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts-extra.css?v=3">
-<link rel="stylesheet" href="styles.css?v=146">
-<style>*[hidden]{display:none!important}</style>
+<link rel="icon" href="favicon-32.png" sizes="32x32">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="fonts-extra.css">
+<link rel="stylesheet" href="app.css">
 </head>
-<body>
-<div class="wrap">
+<body data-theme="dark">
+<div class="bg-grid" aria-hidden="true"></div>
+<div class="app">
   <header class="top">
-    <div class="brand">MEP <b>DAILY</b></div>
-    <div class="hrow"><button class="themebtn" id="themeBtn" type="button" aria-label="الوضع الليلي والنهاري"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg></button><span class="hdate" id="hdate"></span><button class="idxbtn" id="menuBtn" type="button">الفهرس</button><div class="chip" id="streakChip" hidden></div></div>
+    <div class="brand"><span class="b1">MEP</span><span class="b2">Engineer Companion</span></div>
+    <div class="topright">
+      <span class="lvl" id="lvlChip">Level —</span>
+      <button class="iconbtn" id="themeBtn" type="button" aria-label="الوضع الليلي والنهاري">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
+      </button>
+    </div>
   </header>
-  <div class="flowbar" id="flowBar" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <main id="main">
-    <section class="card facts" id="factsCard" hidden>
-      <div class="factsHead">
-        <span class="factsTitle">FACTS OF THE DAY</span>
-      </div>
-      <div id="factsList"></div>
-      <button class="factsGo" id="factsClose" type="button">تمام</button>
-    </section>
+  <main id="view" class="view" aria-live="polite"></main>
 
-    <section class="card factSheet" id="factSheet" hidden>
-      <div class="sheetHead">
-        <button class="sheetBack" id="sheetBack" type="button">← رجوع</button>
-        <span class="sheetTitle" id="sheetTitle">اشرحلي</span>
-      </div>
-      <div class="sheetBody" id="sheetBody"></div>
-    </section>
-    <section class="card" id="mcqCard" hidden>
-      <div class="meta">
-        <span class="badge topic" id="mcqTopic"></span>
-        <span class="badge diff" id="mcqDiff"></span>
-        <span class="step" id="mcqStep">١ من ٣</span>
-      </div>
-      <h1 class="q" id="mcqQ"></h1>
-      <p class="srcline" id="mcqSrc"></p>
-      <div class="opts" id="mcqOpts"></div>
-      <div class="answer" id="mcqAns" hidden></div>
-      <button class="next" id="mcqNext" hidden>التالي: صح / غلط ←</button>
-    </section>
-
-
-    <section class="card" id="tfCard" hidden>
-      <div class="meta">
-        <span class="badge topic" id="tfTopic"></span>
-        <span class="badge diff" id="tfDiff"></span>
-        <span class="step">٢ من ٣</span>
-      </div>
-      <h1 class="q" id="tfQ"></h1>
-      <p class="srcline" id="tfSrc"></p>
-      <div class="opts" id="tfOpts"></div>
-      <div class="answer" id="tfAns" hidden></div>
-      <button class="next" id="tfNext" hidden>التالي: السؤال المقالي ←</button>
-    </section>
-    <section class="card" id="essayCard" hidden>
-      <div class="meta">
-        <span class="badge topic" id="esTopic"></span>
-        <span class="badge diff" id="esDiff"></span>
-        <span class="step">٣ من ٣</span>
-      </div>
-      <h1 class="q" id="esQ"></h1>
-      <p class="srcline" id="esSrc"></p>
-      <textarea class="write" id="esWrite" rows="3" placeholder="اكتب إجابتك هنا (لو حبيت)…"></textarea>
-      <div class="writerow"><button class="ghost" id="esCopy" type="button">انسخ إجابتي</button><span class="hint" id="esSaved"></span></div>
-      <button class="reveal" id="esReveal">شوف الإجابة</button>
-      <div class="answer" id="esAns" hidden></div>
-      <button class="next" id="esDone" hidden>السؤال اللي بعده ✓</button>
-    </section>
-
-    <section class="card done" id="doneCard" hidden>
-      <p class="muted" id="doneMsg"></p>
-      <button class="next" id="againBtn" type="button">عيد تاني</button>
-      <button class="next ghost" id="closeBtn" type="button">اقفل خلاص</button>
-    </section>
-
-    <p class="loaderr" id="loadErr" hidden>الأسئلة مش راضية تحمل. افتح الصفحة تاني وأنا هجيبها من الكاش.</p>
-
-
-    <section id="topics" hidden>
-      <p class="menuTitle">TOPICS</p>
-      <div class="topicGrid" id="topicList"></div>
-      <button class="backBox" id="topicsBack" type="button">← رجوع للنهاردة</button>
-    </section>
-
-    <section id="menu" hidden>
-      <p class="menuTitle">INDEX</p>
-      <div class="menuList" id="menuList"></div>
-    </section>
-    <section id="practice" hidden>
-      <div class="pbar">
-        <button class="back" id="pBack" type="button">رجوع ←</button>
-        <div class="chips" id="pFilters"></div>
-      <button class="backBox" id="toTopics" type="button" hidden>← المواضيع</button>
-      </div>
-      <section class="card">
-        <div class="meta">
-          <span class="badge topic" id="pTopic"></span>
-          <span class="badge diff" id="pDiff"></span>
-          <span class="step" id="pType"></span>
-        </div>
-        <h1 class="q" id="pQ"></h1>
-        <p class="srcline" id="pSrc"></p>
-        <textarea class="write" id="pWrite" rows="3" placeholder="اكتب إجابتك هنا (لو حبيت)…" hidden></textarea>
-        <div class="writerow" id="pWriteRow" hidden><button class="ghost" id="pCopy" type="button">انسخ إجابتي</button><span class="hint" id="pSaved"></span></div>
-        <div class="opts" id="pOpts"></div>
-        <div class="answer" id="pAns" hidden></div>
-        <button class="reveal" id="pReveal" hidden>شوف الإجابة</button>
-        <button class="next" id="pNext" hidden>سؤال تاني ←</button>
-      </section>
-    </section>
-
-    <div class="setrow"><button class="ghost" id="notifyBtn" type="button" hidden>فعّل التنبيه</button></div>
-    <button class="practice-entry" id="practiceBtn" type="button">
-      <b>تمرين</b><span>أسئلة زيادة من غير تذكير — براحتك</span>
-    </button>
-  </main>
-
-  <footer class="foot" id="foot"></footer>
+  <nav class="tabbar" role="tablist">
+    <button class="tab" data-tab="home" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>الرئيسية</span></button>
+    <button class="tab" data-tab="practice" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M8 15l3-4 3 2 4-6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>تمرين</span></button>
+    <button class="tab" data-tab="library" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6v14H4zM14 5h6v14h-6z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>المكتبة</span></button>
+    <button class="tab" data-tab="progress" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>التقدم</span></button>
+    <button class="tab" data-tab="profile" role="tab"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20c1.6-3.4 4.2-5 7.5-5s5.9 1.6 7.5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>حسابي</span></button>
+  </nav>
 </div>
-<script src="app.js?v=141"></script>
+<div class="toast" id="toast" hidden></div>
+<script src="bites.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
 </body>
 </html>
