@@ -166,6 +166,7 @@
   var state = load();
   if (typeof state.set !== 'number') state.set = 0;
   if (typeof state.facts !== 'number') state.facts = 0;
+  if (!('factIds' in state)) state.factIds = null;   // the three facts pinned for this open
   if (!state.days) state.days = {};
   var now = cairoParts();
   var today = ymd(now);
@@ -400,11 +401,23 @@
   function renderFacts() {
     var card = $('factsCard');
     if (!card) return;
-    // the facts panel belongs to the open, not to the day: dismissing hides it now only
-    var list = factsForCursor(state.facts);
-    if (!list.length) { card.hidden = true; if (!((bank && bank.facts) || []).length) refetchFacts(1); return; }
-    // the next open lands on the next three facts
-    state.facts = (state.facts || 0) + 1;
+    // The three facts belong to the OPEN, not to the render: closing an explanation,
+    // a back step or any repaint must show the same three again. Only a genuine open
+    // (see isRealOpen / the resume path) clears the pin, and that is what rotates them.
+    var list = [];
+    if (state.factIds && state.factIds.length) {
+      var pool = (bank && bank.facts) || [];
+      list = state.factIds.map(function (id) {
+        for (var i = 0; i < pool.length; i++) if (pool[i] && pool[i].id === id) return pool[i];
+        return null;
+      }).filter(function (f) { return !!f; });
+    }
+    if (!list.length) {
+      list = factsForCursor(state.facts);
+      if (!list.length) { card.hidden = true; if (!((bank && bank.facts) || []).length) refetchFacts(1); return; }
+      state.factIds = list.map(function (f) { return f.id; });
+      state.facts = (state.facts || 0) + 1;   // the cursor moves once per pick, not once per render
+    }
     list.forEach(function (f) { if (f && f.id) markSeen(f.id); });
     save();
     card.hidden = !factsScreen;
@@ -1192,6 +1205,7 @@
       $('pNext').hidden = false;
     });
     window.addEventListener('pageshow', function (e) {
+      // restored from the back/forward cache: the same open, so the same three facts
       if (e.persisted) { factsScreen = true; renderDaily(); window.scrollTo(0, 0); }
     });
     window.__mepRich = rich;
@@ -1208,6 +1222,7 @@
       try { renderDaily(); } catch (e) {}
     });
     advanceOnOpen();
+    if (isRealOpen()) { state.factIds = null; }   // a genuine open gets new facts
     state.facts = state.facts + 1; save();
     if (!((bank.facts || []).length)) refetchFacts(10);
     var nb = $('notifyBtn');
@@ -1218,6 +1233,7 @@
       if (document.hidden) return;
       factsScreen = true;
       advanceOnOpen();
+      state.factIds = null;   // coming back to the app is an open: new facts
       state.facts = state.facts + 1; save();
       renderDaily();
       paintNotifyBtn();
