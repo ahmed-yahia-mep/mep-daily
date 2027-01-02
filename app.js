@@ -724,8 +724,21 @@
     v.className = 'verdict ' + (rec.tfOk ? 'ok' : 'no');
     v.textContent = rec.tfOk ? 'صح ✓' : 'الإجابة الصح: ' + (p.tf.a ? 'صح' : 'غلط');
     var h3 = document.createElement('h3'); h3.textContent = 'ليه؟';
-    var pp = document.createElement('p'); pp.textContent = p.tf.r;
+    // an authored why says why the statement is true or false; the r line is the
+    // short reason the item shipped with. Both are shown when both exist.
+    var pp = document.createElement('p'); rich(pp, p.tf.why || p.tf.r);
     box.appendChild(v); box.appendChild(h3); box.appendChild(pp);
+    if (p.tf.why && p.tf.r) {
+      var pr = document.createElement('p'); pr.className = 'prov'; rich(pr, p.tf.r);
+      box.appendChild(pr);
+    }
+    if (p.tf.ct) {
+      var pc = document.createElement('p'); pc.className = 'prov';
+      rich(pc, p.tf.ct === 'c' && p.tf.code
+        ? 'الشرح من الكود — ' + (p.tf.code.name || '')
+        : 'الشرح من الورق' + (p.tf.src ? ' — ' + String(p.tf.src).split('—').pop().trim() : ''));
+      box.appendChild(pc);
+    }
     $('tfNext').hidden = false;
     renderTop();
     if (navigator.vibrate) navigator.vibrate(rec.tfOk ? 12 : [10, 55, 10]);
