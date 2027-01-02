@@ -46,7 +46,7 @@
       for (k = 0; k < n; k++) tr.push(q.tr[idx[k]]);
     }
     return { id: q.id, topic: q.topic, d: q.d, q: q.q, o: out, a: ai < 0 ? 0 : ai, r: q.r, src: q.src,
-             x: q.x, xk: q.xk, why: q.why, tr: tr };
+             x: q.x, xk: q.xk, why: q.why, tr: tr, ct: q.ct || 'n', code: q.code || null };
   }
   var $ = function (id) { return document.getElementById(id); };
   try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
@@ -99,18 +99,31 @@
           while (i1 > i0 && !/[0-9A-Za-z]/.test(core.charAt(i1 - 1))) i1--;
           lead = core.slice(0, i0); body = core.slice(i0, i1); trail = core.slice(i1);
         }
-        out += m[1] + esc(lead) + (body ? '<span class="bi" dir="ltr">' + esc(body) + '</span>' : '') + esc(trail) + m[3];
+        // a term stays on one line; a long English run is allowed to wrap instead of overflowing
+        var cls = body.length > 34 ? 'bi biw' : 'bi';
+        out += m[1] + esc(lead) + (body ? '<span class="' + cls + '" dir="ltr">' + esc(body) + '</span>' : '') + esc(trail) + m[3];
       }
       else out += esc(seg);
     }
     el.innerHTML = out;
   }
   // a source line: "المصدر:" is one unbreakable RTL unit, the source flows left of it
-  function richSrc(el, src) {
+  // The citation line is driven by the item's citation type, never inferred:
+  // "note" items show the paper's file and page, "code" items show the code,
+  // its edition and the clause. A code item that somehow lost its edition or
+  // section shows a marker, never a page number borrowed from a paper.
+  function citeText(src, ct, code) {
+    if (ct !== 'c') return src || '';
+    if (code && code.name && code.ed && code.sec) {
+      return code.name + ' — ' + code.ed + ' — بند ' + code.sec;
+    }
+    return 'مرجع ناقص';
+  }
+  function richSrc(el, src, ct, code) {
     if (!el) return;
-    el.innerHTML = '<span class="srcLabel">المصدر:</span> ';
+    el.innerHTML = '<span class="srcLabel">' + (ct === 'c' ? 'الكود:' : 'المصدر:') + '</span> ';
     var box = document.createElement('span');
-    rich(box, src || '');
+    rich(box, citeText(src, ct, code));
     el.appendChild(box);
   }
   function cairoParts(d) {
@@ -403,7 +416,7 @@
       b.textContent = f.topic; b.setAttribute('data-t', f.topic);
       var p = document.createElement('p'); p.className = 'factText'; rich(p, f.t);
       var s = document.createElement('p'); s.className = 'factSrc';
-      if (f.src) richSrc(s, f.src);
+      if (f.src) richSrc(s, f.src, f.ct, f.code);
       row.appendChild(b); row.appendChild(p); row.appendChild(s);
       if (f.x) {
         var ex = document.createElement('span'); ex.className = 'explain'; ex.textContent = 'اشرحلي';
@@ -534,7 +547,7 @@
     badge($('mcqTopic'), p.mcq.topic, 'topic');
     badge($('mcqDiff'), p.mcq.d, 'diff');
     rich($('mcqQ'), p.mcq.q);
-    richSrc($('mcqSrc'), p.mcq.src || '');
+    richSrc($('mcqSrc'), p.mcq.src || '', p.mcq.ct, p.mcq.code);
     var opts = $('mcqOpts');
     opts.innerHTML = '';
     p.mcq.o.forEach(function (text, i) {
@@ -554,7 +567,7 @@
     badge($('tfTopic'), p.tf.topic, 'topic');
     badge($('tfDiff'), p.tf.d, 'diff');
     rich($('tfQ'), p.tf.q);
-    richSrc($('tfSrc'), p.tf.src || '');
+    richSrc($('tfSrc'), p.tf.src || '', p.tf.ct, p.tf.code);
     var topts = $('tfOpts');
     topts.innerHTML = '';
     ['صح', 'غلط'].forEach(function (txt, i) {
@@ -592,7 +605,7 @@
     badge($('esTopic'), p.essay.topic, 'topic');
     badge($('esDiff'), p.essay.d, 'diff');
     rich($('esQ'), p.essay.q);
-    richSrc($('esSrc'), p.essay.src || '');
+    richSrc($('esSrc'), p.essay.src || '', p.essay.ct, p.essay.code);
     var w = $('esWrite');
     w.value = rec.written || '';
     w.disabled = false;
@@ -644,9 +657,13 @@
     // provenance of the explanation: the paper's own words, or ours
     var prov = document.createElement('p');
     prov.className = 'prov';
-    prov.textContent = q.xk === 'own'
-      ? 'شرح من بره الورق — مش من الصفحة'
-      : 'الشرح من الورق' + (q.src ? ' — ' + String(q.src).split('—').pop().trim() : '');
+    if (q.xk === 'own') {
+      rich(prov, 'شرح من بره الورق — مش من الصفحة');
+    } else if (q.ct === 'c') {
+      rich(prov, 'الشرح من الكود' + (q.code && q.code.name ? ' — ' + q.code.name : ''));
+    } else {
+      rich(prov, 'الشرح من الورق' + (q.src ? ' — ' + String(q.src).split('—').pop().trim() : ''));
+    }
     box.appendChild(prov);
     // the trap behind each wrong option, so a wrong pick teaches something
     if (Array.isArray(q.tr)) {
@@ -955,7 +972,7 @@
     badge($('pDiff'), it.d, 'diff');
     $('pType').textContent = isMcq ? 'MCQ' : (isTf ? 'TRUE / FALSE' : 'ESSAY');
     $('pQ').textContent = it.q;
-    richSrc($('pSrc'), it.src || '');
+    richSrc($('pSrc'), it.src || '', it.ct, it.code);
     $('pWrite').hidden = !isEssay;
     $('pWriteRow').hidden = !isEssay;
     $('pWrite').value = '';
