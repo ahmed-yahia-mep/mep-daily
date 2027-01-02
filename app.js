@@ -240,7 +240,8 @@
       var pool = allItems().filter(function (it) { return it.topic === weak; });
       if (pool.length) return { kind: 'question', item: pool[Math.floor(Date.now() / 86400000) % pool.length] };
     }
-    var bite = pickBite();
+    var bites = window.BITES || [];
+    var bite = bites.length ? bites[Math.floor(Date.now() / 86400000) % bites.length] : null;
     return bite ? { kind: 'bite', bite: bite } : null;
   }
   function pickBite() {
@@ -277,13 +278,49 @@
     return '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="' + r + '" fill="none" stroke="var(--card2)" stroke-width="6"/>' +
       '<circle cx="32" cy="32" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg>';
   }
+  function pickHomeQuestion() {
+    if (!S.homeQ) {
+      var pool = DATA.mcq.concat(DATA.tf, DATA.code);
+      var q = cycleQueue(pool);
+      S.homeQ = q[0] || pool[0] || null;
+      if (S.homeQ) { var s = servedMap(); if (!s[S.homeQ.id]) { s[S.homeQ.id] = 1; save(); } }
+    }
+    return S.homeQ;
+  }
+  function pickFactFor(topic) {
+    var pool0 = DATA.facts.filter(function (f) { return f.topic === topic; });
+    if (!pool0.length) return null;
+    var key = 'factSeen_' + topic;
+    var seen = state[key] || (state[key] = []);
+    var pool = pool0.filter(function (f) { return seen.indexOf(f.id) < 0; });
+    if (!pool.length) { seen.length = 0; pool = pool0.slice(); }
+    var pick = pool[Math.floor(Math.random() * pool.length)];
+    seen.push(pick.id);
+    while (seen.length > pool0.length) seen.shift();
+    save();
+    return pick;
+  }
+  function homeFacts() {
+    if (!S.facts) S.facts = { HVAC: pickFactFor('HVAC'), Firefighting: pickFactFor('Firefighting') };
+    return S.facts;
+  }
+  function factCard(fact, topic) {
+    if (!fact) return '';
+    return '<section class="card factcard"><div class="between" style="margin-bottom:6px">' +
+        '<h2 class="sh" style="margin:0">معلومة ' + esc(topic) + '</h2>' +
+        '<span class="dot only" data-t="' + esc(topic) + '"></span></div>' +
+      '<p class="qtext facttitle" style="font-size:14.5px">' + richText(fact.t || '') + '</p>' +
+      (fact.x ? '<p class="muted factbody" style="font-size:13.5px">' + richText(fact.x) + '</p>' : '') +
+      (fact.src ? '<p class="prov">' + srcHTML(fact.src) + '</p>' : '') +
+      '</section>';
+  }
   function viewHome() {
     var d = state.days[today()] || { answers: 0, ok: 0, facts: 0 };
     var topics = statsByTopic();
     var weakest = Object.keys(topics).filter(function (t) { return topics[t].seen >= 3; }).sort(function (a, b) { return topics[a].pct - topics[b].pct; }).slice(0, 3);
     var due = dueItems(allItems()).length;
-    var feat = DATA.mcq[(new Date().getDate() * 37 + (new Date().getMonth() + 1) * 11) % Math.max(1, DATA.mcq.length)] || DATA.mcq[0];
-    var bite = pickBite();
+    var feat = pickHomeQuestion();
+    var hb = homeFacts();
     var rings = ['HVAC', 'Firefighting', 'Plumbing', 'Site'].filter(function (t) {
       return allItems().some(function (i) { return i.topic === t; });
     }).map(function (t) {
@@ -296,24 +333,17 @@
         '<div class="kpi"><b class="num">' + due + '</b><span>مستحق مراجعة</span></div>' +
         '<div class="kpi"><b class="num">' + level() + '</b><span>المستوى</span></div>' +
       '</section>' +
-      '<section class="card"><div class="between" style="margin-bottom:8px"><h2 class="sh" style="margin:0">معلومة جديدة</h2>' +
-        '<span class="badge" data-t="' + esc(bite ? bite.topic : '') + '">' + esc(bite ? bite.topic : '') + '</span></div>' +
-        (bite ? '<p class="qtext" style="font-size:15.5px">' + richText(bite.title) + '</p>' +
-          '<p class="muted" style="font-size:14px">' + richText(bite.ar) + '</p>' +
-          (bite.eq ? '<div class="eq"><span class="ltr" dir="ltr">' + esc(bite.eq) + '</span>' + (bite.eqnote ? '<span class="eqn">' + richText(bite.eqnote) + '</span>' : '') + '</div>' : '') +
-          '<p class="prov">' + richText(bite.ex) + '</p>' +
-          '<details class="bitea"><summary>' + richText(bite.q) + '</summary>' +
-            '<p class="biteans">' + richText(bite.a || '') + '</p></details>' : '<div class="empty">لسه مفيش معلومة</div>') +
-      '</section>' +
-      '<section class="card tight"><div class="between"><span class="muted">الستريك</span><b class="num">' + streakDays() + ' يوم</b></div>' +
-        '<div class="between"><span class="muted">التنبيه الجاي</span><b class="num">' + slotLabel(nextSlot()) + '</b></div></section>' +
-      (feat ? '<section class="card"><div class="between" style="margin-bottom:10px"><h2 class="sh" style="margin:0">سؤال اليوم</h2><span class="badge" data-t="' + esc(feat.topic) + '"><i class="dot"></i>' + esc(feat.topic) + '</span></div>' +
+      factCard(hb.HVAC, 'HVAC') + factCard(hb.Firefighting, 'Firefighting') +
+
+      (feat ? '<section class="card"><div class="between" style="margin-bottom:10px"><h2 class="sh" style="margin:0">سؤال سريع</h2><span class="badge" data-t="' + esc(feat.topic) + '"><i class="dot"></i>' + esc(feat.topic) + '</span></div>' +
         '<p class="qtext">' + richText(feat.q) + '</p><p class="qsrc">' + srcHTML(feat.src) + '</p>' +
         '<details class="bitea"><summary>شوف الإجابة</summary>' +
           '<p class="biteans"><b>الإجابة: </b>' + esc((feat.opts || [])[feat.ans] || '') + '</p>' +
           (feat.why ? '<p class="muted" style="font-size:13px;margin-top:6px">' + richText(feat.why) + '</p>' : '') +
         '</details>' +
         '<button class="btn primary block" id="startQ" style="margin-top:10px">ابدأ</button></section>' : '') +
+      '<section class="card tight"><div class="between"><span class="muted">الستريك</span><b class="num">' + streakDays() + ' يوم</b></div>' +
+        '<div class="between"><span class="muted">التنبيه الجاي</span><b class="num">' + slotLabel(nextSlot()) + '</b></div></section>' +
       '<section class="card"><h2 class="sh">System health</h2><div class="rings">' + rings + '</div></section>' +
       (weakest.length ? '<section class="card"><h2 class="sh">أضعف النقاط</h2>' + weakest.map(function (t) {
         return '<div class="weakrow"><span class="badge" data-t="' + esc(t) + '">' + esc(t) + '</span><span class="bar"><i style="width:' + topics[t].pct + '%"></i></span><b class="num">' + topics[t].pct + '%</b></div>';

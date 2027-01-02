@@ -213,3 +213,10 @@ html,body,body *{font-family:var(--sans)}
 .bitea summary::before{content:'؟';flex:0 0 auto;width:16px;height:16px;border-radius:50%;border:1px solid var(--line2);display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;margin-top:1px}
 .bitea[open] summary::before{content:'✓'}
 .bitea .biteans{margin:8px 0 0;font-size:13.5px;line-height:1.65;color:var(--ink)}
+
+/* home: two fact cards, kept short so the daily question stays above the fold */
+.factcard .factbody{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin:6px 0 0}
+.factcard .facttitle{margin:0}
+.factcard .eq{margin:8px 0 0}
+.dot.only{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.dot.only[data-t="Firefighting"]{background:#e06c5a}
